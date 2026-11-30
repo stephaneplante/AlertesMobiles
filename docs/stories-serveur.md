@@ -18,7 +18,7 @@ Règles de périmètre :
 Critères d'acceptation :
 - `GET /api/alarms/stream?clientId={uuid}` avec `Accept: text/event-stream` retourne `200 OK`, `Content-Type: text/event-stream`, et la connexion reste ouverte.
 - L'envoi d'une alarme (S2) est reçu sous la forme d'un événement SSE dans moins de 1 s.
-- Format de l'événement : `event: alarme`, `data: {"clientId": "...", "message": "..."}`.
+- Format de l'événement : voir `./format-sse.md`.
 - Le flux est fermé proprement quand le client se déconnecte (pas de fuite de connexions/canaux).
 - Plusieurs flux simultanés (y compris plusieurs flux pour le même `clientId`) fonctionnent correctement.
 

@@ -4,9 +4,8 @@ using Serveur.Api.Controllers;
 using Serveur.Application;
 using Serveur.Domain.Interfaces;
 using System.Text;
-using Xunit;
 
-namespace Serveur.Tests;
+namespace Serveur.Api.Tests.Controllers;
 
 public class AlarmStreamControllerTests
 {
@@ -44,7 +43,7 @@ public class AlarmStreamControllerTests
             return reader.ReadToEnd().Contains("event: alarme", StringComparison.Ordinal);
         });
 
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         await streamTask;
     }
 
@@ -67,7 +66,7 @@ public class AlarmStreamControllerTests
         Assert.Equal(StatusCodes.Status400BadRequest, context.Response.StatusCode);
         context.Response.Body.Position = 0;
         using var reader = new StreamReader(context.Response.Body, Encoding.UTF8, leaveOpen: true);
-        Assert.Contains("valid UUID", reader.ReadToEnd());
+        Assert.Contains("valid UUID", await reader.ReadToEndAsync());
     }
 
     [Fact]

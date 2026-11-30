@@ -2,15 +2,18 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
+
     <SignAssembly>true</SignAssembly>
     <AssemblyOriginatorKeyFile>Serveur.Api.snk</AssemblyOriginatorKeyFile>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="7.0.10" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Serveur.Application\Serveur.Application.csproj" />
+    <ProjectReference Include="..\Serveur.Domain\Serveur.Domain.csproj" />
   </ItemGroup>
 
 </Project>
