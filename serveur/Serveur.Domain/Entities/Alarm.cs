@@ -5,7 +5,7 @@ namespace Serveur.Domain.Entities;
 /// <summary>
 /// Représente une alarme émise par un client.
 /// </summary>
-public class Alarme
+public class Alarm
 {
     /// <summary>
     /// L'identifiant unique du client émetteur. Utilisé pour l'exclusion.

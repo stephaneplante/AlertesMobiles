@@ -1,3 +1,4 @@
+using Serveur.Domain.Entities;
 using Serveur.Domain.Interfaces;
 using System.Collections.Concurrent;
 using System.Threading.Channels;
@@ -11,10 +12,10 @@ namespace Serveur.Application
     public class ConnectionManager : IConnectionManager
     {
         // Concurrent dictionary to store client IDs and a list of their output channels (writers).
-        private readonly ConcurrentDictionary<string, List<ChannelWriter<Alarm>>> _clientChannels = new();
+        private readonly ConcurrentDictionary<Guid, List<ChannelWriter<Alarm>>> _clientChannels = new();
         private readonly Lock _lock = new();
 
-        private static string NormalizeClientId(string clientId)
+        private static Guid NormalizeClientId(string clientId)
         {
             if (string.IsNullOrWhiteSpace(clientId))
             {
@@ -26,61 +27,58 @@ namespace Serveur.Application
                 throw new ArgumentException("Client ID must be a valid UUID.", nameof(clientId));
             }
 
-            return guid.ToString("D");
+            return guid;
         }
         
-        public void RegisterClient(string clientId, ChannelWriter<Alarm> writer)
+        public void RegisterClient(Guid clientId, ChannelWriter<Alarm> writer)
         {
             ArgumentNullException.ThrowIfNull(writer);
-            var normalizedClientId = NormalizeClientId(clientId);
 
             lock (_lock)
             {
-                if (!_clientChannels.ContainsKey(normalizedClientId))
+                if (!_clientChannels.ContainsKey(clientId))
                 {
-                    _clientChannels[normalizedClientId] = new List<ChannelWriter<Alarm>>();
+                    _clientChannels[clientId] = [];
                 }
-                _clientChannels[normalizedClientId].Add(writer);
+                _clientChannels[clientId].Add(writer);
             }
 
-            Console.WriteLine($"[ConnectionManager] Client {normalizedClientId} registered successfully.");
+            Console.WriteLine($"[ConnectionManager] Client {clientId} registered successfully.");
         }
 
-        public void DeregisterClient(string clientId, ChannelWriter<Alarm> writer)
+        public void DeregisterClient(Guid clientId, ChannelWriter<Alarm> writer)
         {
             ArgumentNullException.ThrowIfNull(writer);
-            var normalizedClientId = NormalizeClientId(clientId);
 
             lock (_lock)
             {
-                if (_clientChannels.TryGetValue(normalizedClientId, out var writers))
+                if (_clientChannels.TryGetValue(clientId, out var writers))
                 {
                     writers.Remove(writer);
                     if (writers.Count == 0)
                     {
-                        _clientChannels.TryRemove(normalizedClientId, out _);
+                        _clientChannels.TryRemove(clientId, out _);
                     }
                 }
             }
             writer.TryComplete();
-            Console.WriteLine($"[ConnectionManager] Client {normalizedClientId} deregistered.");
+            Console.WriteLine($"[ConnectionManager] Client {clientId} deregistered.");
         }
 
-        public int PublishAlarm(Alarm alarmData, string senderClientId)
+        public int PublishAlarm(Alarm alarm)
         {
             int recipientCount = 0;
-            var normalizedSenderClientId = NormalizeClientId(senderClientId);
 
             // Snapshot of the dictionary to iterate over safely
-            List<KeyValuePair<string, List<ChannelWriter<Alarm>>>> snapshot;
+            List<KeyValuePair<Guid, List<ChannelWriter<Alarm>>>> snapshot;
             lock (_lock)
             {
-                snapshot = new List<KeyValuePair<string, List<ChannelWriter<Alarm>>>>(_clientChannels);
+                snapshot = [.. _clientChannels];
             }
 
             foreach (var currentClientId in snapshot.Select(kvp => kvp.Key))
             {
-                if (currentClientId == normalizedSenderClientId)
+                if (currentClientId == alarm.ClientId)
                 {
                     continue;
                 }
@@ -91,7 +89,7 @@ namespace Serveur.Application
                 {
                     if (_clientChannels.TryGetValue(currentClientId, out var writers))
                     {
-                        writersSnapshot = new List<ChannelWriter<Alarm>>(writers);
+                        writersSnapshot = [.. writers];
                     }
                     else
                     {
@@ -101,7 +99,7 @@ namespace Serveur.Application
 
                 foreach (var writer in writersSnapshot)
                 {
-                    if (writer.TryWrite(alarmData))
+                    if (writer.TryWrite(alarm))
                     {
                         recipientCount++;
                     }

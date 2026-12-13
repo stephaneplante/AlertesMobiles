@@ -4,16 +4,80 @@ using Serveur.Api.Controllers;
 using Serveur.Application;
 using Serveur.Domain.Interfaces;
 using System.Text;
+using Serveur.Domain.Entities;
+using System.Threading.Channels;
 
 namespace Serveur.Api.Tests.Controllers;
 
-public class AlarmStreamControllerTests
+public class AlarmsControllerTests
 {
+    [Fact]
+    public void EmitAlarm_WithValidAlarm_ReturnsAcceptedWithRecipientCount()
+    {
+        var manager = new ConnectionManager();
+        var senderId = Guid.NewGuid();
+        var recipientId = Guid.NewGuid();
+        manager.RegisterClient(recipientId, Channel.CreateUnbounded<Alarm>().Writer);
+        var controller = new AlarmsController(manager);
+        var context = new DefaultHttpContext();
+        controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = context
+        };
+
+        var result = controller.EmitAlarm(new Domain.Entities.Alarm
+        {
+            ClientId = senderId,
+            Message = "Test alarm"
+        });
+
+        var accepted = Assert.IsType<AcceptedResult>(result);
+        Assert.Equal(StatusCodes.Status202Accepted, accepted.StatusCode);
+        Assert.NotNull(accepted.Value);
+        Assert.Equal(1, accepted.Value.GetType().GetProperty("recipientCount")?.GetValue(accepted.Value));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void EmitAlarm_WithMissingMessage_ReturnsBadRequest(string? message)
+    {
+        var controller = new AlarmsController(new ConnectionManager());
+
+        var result = controller.EmitAlarm(new Domain.Entities.Alarm
+        {
+            ClientId = Guid.NewGuid(),
+            Message = message ?? string.Empty
+        });
+
+        var badRequest = Assert.IsType<BadRequestObjectResult>(result);
+        Assert.Equal(StatusCodes.Status400BadRequest, badRequest.StatusCode);
+        Assert.NotNull(badRequest.Value);
+        Assert.Contains("message", badRequest.Value.ToString(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void EmitAlarm_WithNoRecipients_ReturnsAcceptedWithZero()
+    {
+        var controller = new AlarmsController(new ConnectionManager());
+
+        var result = controller.EmitAlarm(new Domain.Entities.Alarm
+        {
+            ClientId = Guid.NewGuid(),
+            Message = "Test alarm"
+        });
+
+        var accepted = Assert.IsType<AcceptedResult>(result);
+        Assert.NotNull(accepted.Value);
+        Assert.Equal(0, accepted.Value.GetType().GetProperty("recipientCount")?.GetValue(accepted.Value));
+    }
+
     [Fact]
     public async Task StreamAlarms_WithValidUuid_ReturnsSseHeadersAndPushesEvent()
     {
         var manager = new ConnectionManager();
-        var controller = new AlarmStreamController(manager);
+        var controller = new AlarmsController(manager);
         var context = new DefaultHttpContext();
         context.Request.Headers.Accept = "text/event-stream";
         context.Response.Body = new MemoryStream();
@@ -33,8 +97,11 @@ public class AlarmStreamControllerTests
         Assert.Equal("no-cache", context.Response.Headers.CacheControl);
 
         manager.PublishAlarm(
-            new Alarm("22222222-2222-2222-2222-222222222222", "Test alarm"),
-            "22222222-2222-2222-2222-222222222222");
+            new Alarm
+            {
+                ClientId = Guid.Parse("22222222-2222-2222-2222-222222222222"),
+                Message = "Test alarm"
+            });
 
         await WaitUntilAsync(() =>
         {
@@ -52,7 +119,7 @@ public class AlarmStreamControllerTests
     [InlineData("")]
     public async Task StreamAlarms_WithInvalidUuid_ReturnsBadRequest(string clientId)
     {
-        var controller = new AlarmStreamController(new ConnectionManager());
+        var controller = new AlarmsController(new ConnectionManager());
         var context = new DefaultHttpContext();
         context.Request.Headers.Accept = "text/event-stream";
         context.Response.Body = new MemoryStream();
@@ -72,7 +139,7 @@ public class AlarmStreamControllerTests
     [Fact]
     public async Task StreamAlarms_WithWrongAcceptHeader_ReturnsNotAcceptable()
     {
-        var controller = new AlarmStreamController(new ConnectionManager());
+        var controller = new AlarmsController(new ConnectionManager());
         var context = new DefaultHttpContext();
         context.Request.Headers.Accept = "application/json";
         context.Response.Body = new MemoryStream();

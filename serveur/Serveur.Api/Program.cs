@@ -8,6 +8,7 @@ builder.Services.AddControllers();
 
 // Register ConnectionManager as a Singleton service (S1 dependency)
 builder.Services.AddSingleton<IConnectionManager, ConnectionManager>(); 
+builder.Services.AddSingleton<IAlarmService, AlarmService>();
 
 // Configure the application pipeline
 var app = builder.Build();

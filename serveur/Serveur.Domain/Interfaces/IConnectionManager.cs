@@ -1,4 +1,5 @@
 using System.Threading.Channels;
+using Serveur.Domain.Entities;
 
 namespace Serveur.Domain.Interfaces
 {
@@ -12,24 +13,20 @@ namespace Serveur.Domain.Interfaces
         /// </summary>
         /// <param name="clientId">Unique ID of the client.</param>
         /// <param name="writer">The writer associated with the connection to register.</param>
-        void RegisterClient(string clientId, ChannelWriter<Alarm> writer);
+        void RegisterClient(Guid clientId, ChannelWriter<Alarm> writer);
 
         /// <summary>
         /// Deregisters a client connection.
         /// </summary>
         /// <param name="clientId">Unique ID of the client.</param>
         /// <param name="writer">The writer associated with the connection to deregister.</param>
-        void DeregisterClient(string clientId, ChannelWriter<Alarm> writer);
+        void DeregisterClient(Guid clientId, ChannelWriter<Alarm> writer);
 
         /// <summary>
         /// Pushes an alarm event to all connected clients, excluding the sender.
         /// </summary>
-        /// <param name="alarmData">The alarm message.</param>
-        /// <param name="senderClientId">The ID of the client that emitted the alarm.</param>
+        /// <param name="alarm">The alarm message.</param>
         /// <returns>The count of recipients.</returns>
-        int PublishAlarm(Alarm alarmData, string senderClientId);
+        int PublishAlarm(Alarm alarm);
     }
-
-    // Simple data structure for the alarm
-    public record Alarm(string ClientId, string Message);
 }

@@ -2,19 +2,54 @@ using Microsoft.AspNetCore.Mvc;
 using System.Threading.Channels;
 using System.Text.Json;
 using Serveur.Domain.Interfaces;
+using Serveur.Domain.Entities;
+using Serveur.Application;
 
 namespace Serveur.Api.Controllers
 {
     [ApiController]
     [Route("api/alarms")]
-    public class AlarmStreamController : ControllerBase
+    public class AlarmsController : ControllerBase
     {
         private readonly IConnectionManager _connectionManager;
+        private readonly IAlarmService _alarmeService;
 
         // Inject the Connection Manager
-        public AlarmStreamController(IConnectionManager connectionManager)
+        public AlarmsController(IConnectionManager connectionManager)
         {
             _connectionManager = connectionManager;
+            _alarmeService = new AlarmService(connectionManager);
+        }
+
+        [ActivatorUtilitiesConstructor]
+        public AlarmsController(
+            IConnectionManager connectionManager,
+            IAlarmService alarmeService)
+        {
+            _connectionManager = connectionManager;
+            _alarmeService = alarmeService;
+        }
+
+        [HttpPost]
+        public IActionResult EmitAlarm([FromBody] Alarm? alarme)
+        {
+            if (alarme is null)
+            {
+                return BadRequest(new { error = "Le corps de la requête doit contenir clientId et message." });
+            }
+
+            if (alarme.ClientId == Guid.Empty)
+            {
+                return BadRequest(new { error = "Le clientId doit être un UUID valide." });
+            }
+
+            if (string.IsNullOrWhiteSpace(alarme.Message))
+            {
+                return BadRequest(new { error = "Le message de l'alarme est requis." });
+            }
+
+            var recipientCount = _alarmeService.EmitAlarm(alarme);
+            return Accepted(new { recipientCount });
         }
 
         /// <summary>
@@ -26,7 +61,7 @@ namespace Serveur.Api.Controllers
         public async Task StreamAlarms([FromQuery] string clientId)
         {
             if (string.IsNullOrWhiteSpace(clientId) ||
-                !Guid.TryParseExact(clientId, "D", out _))
+                !Guid.TryParseExact(clientId, "D", out var clientIdGuid))
             {
                 HttpContext.Response.StatusCode = 400;
                 await HttpContext.Response.WriteAsync("Client ID must be a valid UUID.");
@@ -44,8 +79,8 @@ namespace Serveur.Api.Controllers
 
             // Set necessary headers for SSE
             HttpContext.Response.ContentType = "text/event-stream";
-            HttpContext.Response.Headers["Cache-Control"] = "no-cache";
-            HttpContext.Response.Headers["Connection"] = "keep-alive";
+            HttpContext.Response.Headers.CacheControl = "no-cache";
+            HttpContext.Response.Headers.Connection = "keep-alive";
             HttpContext.Response.Headers["X-Accel-Buffering"] = "no";
             HttpContext.Response.StatusCode = 200;
             await HttpContext.Response.StartAsync(HttpContext.RequestAborted);
@@ -57,7 +92,7 @@ namespace Serveur.Api.Controllers
             var reader = channel.Reader;
 
             // 2. Register the client connection
-            _connectionManager.RegisterClient(clientId, writer);
+            _connectionManager.RegisterClient(clientIdGuid, writer);
 
             try
             {
@@ -88,7 +123,7 @@ namespace Serveur.Api.Controllers
             }
             finally
             {
-                _connectionManager.DeregisterClient(clientId, writer);
+                _connectionManager.DeregisterClient(clientIdGuid, writer);
             }
         }
     }
