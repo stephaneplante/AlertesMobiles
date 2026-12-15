@@ -5,6 +5,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllers();
+builder.Services.AddHealthChecks();
 
 // Register ConnectionManager as a Singleton service (S1 dependency)
 builder.Services.AddSingleton<IConnectionManager, ConnectionManager>(); 

@@ -1,3 +1,18 @@
 <Project>
- 
+ <!-- Sign test projets, only on Windows for test projects -->
+ <Target Name="SignTestProjects" AfterTargets="Build" Condition="'$(OS)' == 'Windows_NT' And '$(IsTestProject)' == 'true'">
+        <Message Text="Signing test project $(ProjectName) with certificate thumbprint $(CertThumbprint)" Importance="high" />
+
+    <PropertyGroup>
+      <CertThumbprint>9C0588AA6797DE2A261361A9D86980A5260CC398</CertThumbprint>
+      <SignToolPath>C:\Program Files (x86)\Windows Kits\10\bin\10.0.28000.0\x64\signtool.exe</SignToolPath>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <FilesToSign Include="$(TargetPath)" Condition="Exists('$(TargetPath)')" />
+        <FilesToSign Include="$(TargetDir)$(TargetName).exe" Condition="Exists('$(TargetDir)$(TargetName).exe')" />
+    </ItemGroup>
+    <!-- Run signtool on the built binaries -->
+    <Exec Command="&quot;$(SignToolPath)&quot; sign /sha1 $(CertThumbprint) /fd SHA256 @(FilesToSign->'&quot;%(FullPath)&quot;', ' ')" Condition="'@(FilesToSign)' != ''" />
+  </Target>
 </Project>
