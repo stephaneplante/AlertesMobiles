@@ -17,6 +17,7 @@ namespace Serveur.Api.Controllers
         private readonly IAlarmService _alarmeService;
         private readonly ILogger<AlarmsController> _logger;
         private readonly TimeSpan _heartbeatInterval;
+        private readonly int _channelCapacity;
 
         public AlarmsController(
             IConnectionManager connectionManager,
@@ -28,6 +29,7 @@ namespace Serveur.Api.Controllers
             _alarmeService = alarmeService;
             _logger = logger;
             _heartbeatInterval = TimeSpan.FromSeconds(sseOptions.Value.HeartbeatIntervalSeconds);
+            _channelCapacity = sseOptions.Value.ChannelCapacity;
         }
 
         [HttpPost]
@@ -90,7 +92,10 @@ namespace Serveur.Api.Controllers
             await HttpContext.Response.StartAsync(HttpContext.RequestAborted);
             await HttpContext.Response.Body.FlushAsync(HttpContext.RequestAborted);
 
-            var channel = Channel.CreateUnbounded<Alarm>();
+            var channel = Channel.CreateBounded<Alarm>(new BoundedChannelOptions(_channelCapacity)
+            {
+                FullMode = BoundedChannelFullMode.Wait
+            });
             var writer = channel.Writer;
             var reader = channel.Reader;
 

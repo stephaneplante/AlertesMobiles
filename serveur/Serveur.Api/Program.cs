@@ -14,6 +14,8 @@ builder.Services
     .Bind(builder.Configuration.GetSection("Sse"))
     .Validate(options => options.HeartbeatIntervalSeconds > 0,
         "Sse:HeartbeatIntervalSeconds must be greater than zero.")
+    .Validate(options => options.ChannelCapacity > 0,
+        "Sse:ChannelCapacity must be greater than zero.")
     .ValidateOnStart();
 
 // Register ConnectionManager as a Singleton service (S1 dependency)

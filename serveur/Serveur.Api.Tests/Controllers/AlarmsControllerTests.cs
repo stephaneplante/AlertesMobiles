@@ -257,17 +257,60 @@ public class AlarmsControllerTests
         Assert.NotNull(registeredWriter);
     }
 
+    [Fact]
+    public async Task StreamAlarms_UsesConfiguredBoundedChannelCapacity()
+    {
+        var manager = new Mock<IConnectionManager>();
+        bool? firstWriteSucceeded = null;
+        bool? secondWriteSucceeded = null;
+        manager
+            .Setup(connectionManager => connectionManager.RegisterClient(
+                It.IsAny<Guid>(),
+                It.IsAny<ChannelWriter<Alarm>>()))
+            .Callback<Guid, ChannelWriter<Alarm>>((_, writer) =>
+            {
+                var alarm = new Alarm
+                {
+                    ClientId = Guid.NewGuid(),
+                    Message = "Test alarm"
+                };
+                firstWriteSucceeded = writer.TryWrite(alarm);
+                secondWriteSucceeded = writer.TryWrite(alarm);
+            });
+        var controller = CreateController(manager, channelCapacity: 1);
+        var context = new DefaultHttpContext();
+        context.Request.Headers.Accept = "text/event-stream";
+        context.Response.Body = new MemoryStream();
+        using var cancellation = new CancellationTokenSource();
+        context.RequestAborted = cancellation.Token;
+        controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = context
+        };
+
+        var streamTask = controller.StreamAlarms("11111111-1111-1111-1111-111111111111");
+        await WaitUntilAsync(() => firstWriteSucceeded.HasValue);
+
+        await cancellation.CancelAsync();
+        await streamTask;
+
+        Assert.True(firstWriteSucceeded);
+        Assert.False(secondWriteSucceeded);
+    }
+
     private static AlarmsController CreateController(
         Mock<IConnectionManager> connectionManager,
         IAlarmService? alarmService = null,
-        int heartbeatIntervalSeconds = 15) =>
+        int heartbeatIntervalSeconds = 15,
+        int channelCapacity = 100) =>
         new(
             connectionManager.Object,
             alarmService ?? Mock.Of<IAlarmService>(),
             NullLogger<AlarmsController>.Instance,
             Options.Create(new SseOptions
             {
-                HeartbeatIntervalSeconds = heartbeatIntervalSeconds
+                HeartbeatIntervalSeconds = heartbeatIntervalSeconds,
+                ChannelCapacity = channelCapacity
             }));
 
     private static async Task WaitUntilAsync(Func<bool> predicate)

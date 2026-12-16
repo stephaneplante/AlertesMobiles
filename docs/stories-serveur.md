@@ -20,6 +20,7 @@ Critères d'acceptation :
 - L'envoi d'une alarme (S2) est reçu sous la forme d'un événement SSE dans moins de 1 s.
 - Format de l'événement : voir `./format-sse.md`.
 - Le flux est fermé proprement quand le client se déconnecte (pas de fuite de connexions/canaux).
+- Le tampon de chaque flux est borné (100 alarmes par défaut) ; un client trop lent est déconnecté au débordement.
 - Plusieurs flux simultanés (y compris plusieurs flux pour le même `clientId`) fonctionnent correctement.
 
 ### S2 — Émettre une alarme (P0)
