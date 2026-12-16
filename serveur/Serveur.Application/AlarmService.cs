@@ -21,6 +21,13 @@ public sealed class AlarmService(IConnectionManager connectionManager) : IAlarmS
             throw new ArgumentException("Le message de l'alarme est requis.", nameof(alarm));
         }
 
+        if (alarm.Message.Length > Alarm.MaximumMessageLength)
+        {
+            throw new ArgumentException(
+                $"Le message de l'alarme ne peut pas dépasser {Alarm.MaximumMessageLength} caractères.",
+                nameof(alarm));
+        }
+
         return _connectionManager.PublishAlarm(alarm);
     }
 }

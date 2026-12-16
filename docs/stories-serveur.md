@@ -27,6 +27,7 @@ Critères d'acceptation :
 
 Critères d'acceptation :
 - `POST /api/alarms` avec le corps `{ "clientId": "{uuid}", "message": "..." }` retourne `202 Accepted` et le nombre de destinataires (flux ouverts, émetteur exclu).
+- Le message d'une alarme contient au plus 500 caractères.
 - L'alarme est poussée sur tous les flux SSE ouverts **sauf** celui du `clientId` émetteur.
 - `POST /api/alarms` sans message (ou message vide) retourne `400 BadRequest` avec un message d'erreur descriptif.
 - Si aucun autre client n'est connecté, l'appel retourne `202 Accepted` avec 0 destinataire.

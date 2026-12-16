@@ -47,6 +47,20 @@ public class ServerIntegrationTests : IClassFixture<WebApplicationFactory<Progra
     }
 
     [Fact]
+    public async Task PostAlarm_WithMessageOverMaximumLength_ReturnsBadRequest()
+    {
+        var payload = new
+        {
+            clientId = Guid.NewGuid(),
+            message = new string('a', Serveur.Domain.Entities.Alarm.MaximumMessageLength + 1)
+        };
+
+        var response = await _client.PostAsJsonAsync("/api/alarms", payload);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task GetHealth_ReturnsOkWithStatus()
     {
         var response = await _client.GetAsync("/health");

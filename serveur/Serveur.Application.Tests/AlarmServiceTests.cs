@@ -92,4 +92,22 @@ public class AlarmServiceTests
             manager => manager.PublishAlarm(It.IsAny<Alarm>()),
             Times.Never);
     }
+
+    [Fact]
+    public void EmitAlarm_WithMessageOverMaximumLength_ThrowsArgumentException()
+    {
+        var connectionManager = new Mock<IConnectionManager>();
+        var service = new AlarmService(connectionManager.Object);
+
+        Assert.Throws<ArgumentException>(() =>
+            service.EmitAlarm(new Alarm
+            {
+                ClientId = Guid.NewGuid(),
+                Message = new string('a', Alarm.MaximumMessageLength + 1)
+            }));
+
+        connectionManager.Verify(
+            manager => manager.PublishAlarm(It.IsAny<Alarm>()),
+            Times.Never);
+    }
 }

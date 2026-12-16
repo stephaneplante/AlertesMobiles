@@ -7,6 +7,8 @@ namespace Serveur.Domain.Entities;
 /// </summary>
 public class Alarm
 {
+    public const int MaximumMessageLength = 500;
+
     /// <summary>
     /// L'identifiant unique du client émetteur. Utilisé pour l'exclusion.
     /// </summary>
@@ -17,6 +19,6 @@ public class Alarm
     /// Le message de l'alarme. Doit être non vide.
     /// </summary>
 
-    [Required, MinLength(1)]
+    [Required, MinLength(1), MaxLength(MaximumMessageLength)]
     public string Message { get; set; } = string.Empty;
 }
