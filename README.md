@@ -7,3 +7,5 @@ Ce projet contient deux parties :
 - Un client Android, développé avec .NET MAUI en C#, qui ouvre un flux SSE pour recevoir les alarmes et qui transmet une alarme à partir d'un client vers tous les autres clients connectés au clic d'un bouton.
 
 Le périmètre est limité au réseau local et au temps réel pur ; le backlog détaillé du serveur est dans `docs/stories-serveur.md` et le backlog détaillé du client Android est dans `docs/stories-client-android.md`. 
+
+Le serveur écoute en HTTP pour l'usage prévu sur le réseau local; aucun certificat HTTPS n'est requis par défaut. Pour une exposition hors du réseau local, configurez TLS au niveau d'un proxy inverse. Les flux SSE envoient un commentaire keep-alive toutes les 15 secondes par défaut; l'intervalle peut être modifié avec la configuration `Sse:HeartbeatIntervalSeconds`.

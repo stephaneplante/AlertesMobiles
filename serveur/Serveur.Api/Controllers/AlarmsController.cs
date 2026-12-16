@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using System.Threading.Channels;
 using System.Text.Json;
+using Microsoft.Extensions.Options;
+using Microsoft.Net.Http.Headers;
 using Serveur.Domain.Interfaces;
 using Serveur.Domain.Entities;
 using Serveur.Application;
@@ -13,13 +15,19 @@ namespace Serveur.Api.Controllers
     {
         private readonly IConnectionManager _connectionManager;
         private readonly IAlarmService _alarmeService;
+        private readonly ILogger<AlarmsController> _logger;
+        private readonly TimeSpan _heartbeatInterval;
 
         public AlarmsController(
             IConnectionManager connectionManager,
-            IAlarmService alarmeService)
+            IAlarmService alarmeService,
+            ILogger<AlarmsController> logger,
+            IOptions<SseOptions> sseOptions)
         {
             _connectionManager = connectionManager;
             _alarmeService = alarmeService;
+            _logger = logger;
+            _heartbeatInterval = TimeSpan.FromSeconds(sseOptions.Value.HeartbeatIntervalSeconds);
         }
 
         [HttpPost]
@@ -66,9 +74,7 @@ namespace Serveur.Api.Controllers
                 return;
             }
 
-            var acceptHeader = HttpContext.Request.Headers.Accept.ToString();
-            if (!string.IsNullOrWhiteSpace(acceptHeader) &&
-                !acceptHeader.Contains("text/event-stream", StringComparison.OrdinalIgnoreCase))
+            if (!AcceptsEventStream(HttpContext.Request.Headers.Accept.ToString()))
             {
                 HttpContext.Response.StatusCode = 406;
                 await HttpContext.Response.WriteAsync("Accept must include text/event-stream.");
@@ -84,18 +90,42 @@ namespace Serveur.Api.Controllers
             await HttpContext.Response.StartAsync(HttpContext.RequestAborted);
             await HttpContext.Response.Body.FlushAsync(HttpContext.RequestAborted);
 
-            // 1. Create a channel for this connection
             var channel = Channel.CreateUnbounded<Alarm>();
             var writer = channel.Writer;
             var reader = channel.Reader;
 
-            // 2. Register the client connection
             _connectionManager.RegisterClient(clientIdGuid, writer);
 
             try
             {
-                while (await reader.WaitToReadAsync(HttpContext.RequestAborted))
+                using var heartbeatTimer = new PeriodicTimer(_heartbeatInterval);
+                var readTask = reader.WaitToReadAsync(HttpContext.RequestAborted).AsTask();
+                var heartbeatTask = heartbeatTimer.WaitForNextTickAsync(HttpContext.RequestAborted).AsTask();
+
+                while (true)
                 {
+                    if (await Task.WhenAny(readTask, heartbeatTask) == heartbeatTask)
+                    {
+                        if (!await heartbeatTask)
+                        {
+                            break;
+                        }
+
+                        await HttpContext.Response.WriteAsync(
+                            ": keep-alive\n\n",
+                            HttpContext.RequestAborted);
+                        await HttpContext.Response.Body.FlushAsync(HttpContext.RequestAborted);
+                        heartbeatTask = heartbeatTimer
+                            .WaitForNextTickAsync(HttpContext.RequestAborted)
+                            .AsTask();
+                        continue;
+                    }
+
+                    if (!await readTask)
+                    {
+                        break;
+                    }
+
                     while (reader.TryRead(out var alarm))
                     {
                         var data = JsonSerializer.Serialize(new
@@ -109,20 +139,38 @@ namespace Serveur.Api.Controllers
                             HttpContext.RequestAborted);
                         await HttpContext.Response.Body.FlushAsync(HttpContext.RequestAborted);
                     }
+
+                    readTask = reader.WaitToReadAsync(HttpContext.RequestAborted).AsTask();
                 }
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
             {
-                // Clean shutdown when the client disconnects (Criteria S1.2)
             }
             catch (Exception ex)
             {
-                await Console.Error.WriteLineAsync($"[Stream] Error for client {clientId}: {ex.Message}");
+                _logger.LogError(ex, "Erreur pendant le flux SSE pour le client {ClientId}", clientIdGuid);
             }
             finally
             {
                 _connectionManager.DeregisterClient(clientIdGuid, writer);
             }
+        }
+
+        private static bool AcceptsEventStream(string acceptHeader)
+        {
+            if (string.IsNullOrWhiteSpace(acceptHeader) ||
+                !MediaTypeHeaderValue.TryParseList([acceptHeader], out var acceptedTypes) ||
+                acceptedTypes is null)
+            {
+                return false;
+            }
+
+            return acceptedTypes.Any(mediaType =>
+                string.Equals(
+                    mediaType.MediaType.Value,
+                    "text/event-stream",
+                    StringComparison.OrdinalIgnoreCase) &&
+                (!mediaType.Quality.HasValue || mediaType.Quality.Value > 0));
         }
     }
 }

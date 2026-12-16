@@ -6,6 +6,8 @@ using Serveur.Domain.Interfaces;
 using System.Text;
 using Serveur.Domain.Entities;
 using System.Threading.Channels;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace Serveur.Api.Tests.Controllers;
 
@@ -24,7 +26,7 @@ public class AlarmsControllerTests
             ClientId = Guid.NewGuid(),
             Message = "Test alarm"
         };
-        var controller = new AlarmsController(manager.Object, alarmService.Object);
+        var controller = CreateController(manager, alarmService.Object);
         var context = new DefaultHttpContext();
         controller.ControllerContext = new ControllerContext
         {
@@ -48,7 +50,7 @@ public class AlarmsControllerTests
     {
         var manager = new Mock<IConnectionManager>();
         var alarmService = new Mock<IAlarmService>();
-        var controller = new AlarmsController(manager.Object, alarmService.Object);
+        var controller = CreateController(manager, alarmService.Object);
 
         var result = controller.EmitAlarm(new Domain.Entities.Alarm
         {
@@ -73,7 +75,7 @@ public class AlarmsControllerTests
         alarmService
             .Setup(service => service.EmitAlarm(It.IsAny<Alarm>()))
             .Returns(0);
-        var controller = new AlarmsController(manager.Object, alarmService.Object);
+        var controller = CreateController(manager, alarmService.Object);
 
         var result = controller.EmitAlarm(new Domain.Entities.Alarm
         {
@@ -99,7 +101,7 @@ public class AlarmsControllerTests
                 It.IsAny<Guid>(),
                 It.IsAny<ChannelWriter<Alarm>>()))
             .Callback<Guid, ChannelWriter<Alarm>>((_, writer) => registeredWriter = writer);
-        var controller = new AlarmsController(manager.Object, Mock.Of<IAlarmService>());
+        var controller = CreateController(manager);
         var context = new DefaultHttpContext();
         context.Request.Headers.Accept = "text/event-stream";
         context.Response.Body = new MemoryStream();
@@ -149,7 +151,7 @@ public class AlarmsControllerTests
     public async Task StreamAlarms_WithInvalidUuid_ReturnsBadRequest(string clientId)
     {
         var manager = new Mock<IConnectionManager>();
-        var controller = new AlarmsController(manager.Object, Mock.Of<IAlarmService>());
+        var controller = CreateController(manager);
         var context = new DefaultHttpContext();
         context.Request.Headers.Accept = "text/event-stream";
         context.Response.Body = new MemoryStream();
@@ -173,7 +175,7 @@ public class AlarmsControllerTests
     public async Task StreamAlarms_WithWrongAcceptHeader_ReturnsNotAcceptable()
     {
         var manager = new Mock<IConnectionManager>();
-        var controller = new AlarmsController(manager.Object, Mock.Of<IAlarmService>());
+        var controller = CreateController(manager);
         var context = new DefaultHttpContext();
         context.Request.Headers.Accept = "application/json";
         context.Response.Body = new MemoryStream();
@@ -189,6 +191,84 @@ public class AlarmsControllerTests
             It.IsAny<Guid>(),
             It.IsAny<ChannelWriter<Alarm>>()), Times.Never);
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("application/json")]
+    [InlineData("text/event-stream;q=0")]
+    [InlineData("not a media type")]
+    public async Task StreamAlarms_WithoutAcceptableEventStream_ReturnsNotAcceptable(string? accept)
+    {
+        var manager = new Mock<IConnectionManager>();
+        var controller = CreateController(manager);
+        var context = new DefaultHttpContext();
+        if (accept is not null)
+        {
+            context.Request.Headers.Accept = accept;
+        }
+
+        context.Response.Body = new MemoryStream();
+        controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = context
+        };
+
+        await controller.StreamAlarms("11111111-1111-1111-1111-111111111111");
+
+        Assert.Equal(StatusCodes.Status406NotAcceptable, context.Response.StatusCode);
+        manager.Verify(connectionManager => connectionManager.RegisterClient(
+            It.IsAny<Guid>(),
+            It.IsAny<ChannelWriter<Alarm>>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task StreamAlarms_WithAcceptableEventStreamAndShortInterval_SendsKeepAlive()
+    {
+        var manager = new Mock<IConnectionManager>();
+        ChannelWriter<Alarm>? registeredWriter = null;
+        manager
+            .Setup(connectionManager => connectionManager.RegisterClient(
+                It.IsAny<Guid>(),
+                It.IsAny<ChannelWriter<Alarm>>()))
+            .Callback<Guid, ChannelWriter<Alarm>>((_, writer) => registeredWriter = writer);
+        var controller = CreateController(manager, heartbeatIntervalSeconds: 1);
+        var context = new DefaultHttpContext();
+        context.Request.Headers.Accept = "application/json, text/event-stream";
+        context.Response.Body = new MemoryStream();
+        using var cancellation = new CancellationTokenSource();
+        context.RequestAborted = cancellation.Token;
+        controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = context
+        };
+
+        var streamTask = controller.StreamAlarms("11111111-1111-1111-1111-111111111111");
+
+        await WaitUntilAsync(() =>
+        {
+            context.Response.Body.Position = 0;
+            using var reader = new StreamReader(context.Response.Body, Encoding.UTF8, leaveOpen: true);
+            return reader.ReadToEnd().Contains(": keep-alive", StringComparison.Ordinal);
+        });
+
+        await cancellation.CancelAsync();
+        await streamTask;
+        Assert.NotNull(registeredWriter);
+    }
+
+    private static AlarmsController CreateController(
+        Mock<IConnectionManager> connectionManager,
+        IAlarmService? alarmService = null,
+        int heartbeatIntervalSeconds = 15) =>
+        new(
+            connectionManager.Object,
+            alarmService ?? Mock.Of<IAlarmService>(),
+            NullLogger<AlarmsController>.Instance,
+            Options.Create(new SseOptions
+            {
+                HeartbeatIntervalSeconds = heartbeatIntervalSeconds
+            }));
 
     private static async Task WaitUntilAsync(Func<bool> predicate)
     {
