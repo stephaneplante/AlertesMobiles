@@ -1,6 +1,7 @@
 using Serveur.Domain.Interfaces;
-using Serveur.Application;
 using Serveur.Api.Controllers;
+using Serveur.Application;
+using Serveur.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 

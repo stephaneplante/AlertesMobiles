@@ -1,11 +1,9 @@
 using Serveur.Domain.Entities;
-using Serveur.Application;
+using Serveur.Infrastructure;
 using System.Threading.Channels;
 
-namespace Serveur.Tests
+namespace Serveur.Infrastructure.Tests
 {
-    // NOTE: Tests use a Fake implementation to test the contract defined in the Domain layer.
-
     public class ConnectionManagerTests
     {
         [Fact]

@@ -3,6 +3,8 @@
   <Project Path="Serveur.Api.Tests/Serveur.Api.Tests.csproj" />
   <Project Path="Serveur.Application/Serveur.Application.csproj" />
   <Project Path="Serveur.Application.Tests/Serveur.Application.Tests.csproj" />
+  <Project Path="Serveur.Infrastructure/Serveur.Infrastructure.csproj" />
+  <Project Path="Serveur.Infrastructure.Tests/Serveur.Infrastructure.Tests.csproj" />
   <Project Path="Serveur.Domain/Serveur.Domain.csproj" />
   <Project Path="Serveur.Domain.Tests/Serveur.Domain.Tests.csproj" />
 </Solution>

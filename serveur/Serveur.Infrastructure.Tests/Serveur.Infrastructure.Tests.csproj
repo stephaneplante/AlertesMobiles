@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Serveur.Infrastructure\Serveur.Infrastructure.csproj" />
+    <ProjectReference Include="..\Serveur.Domain\Serveur.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

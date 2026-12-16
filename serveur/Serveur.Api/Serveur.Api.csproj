@@ -12,6 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Serveur.Application\Serveur.Application.csproj" />
     <ProjectReference Include="..\Serveur.Domain\Serveur.Domain.csproj" />
+    <ProjectReference Include="..\Serveur.Infrastructure\Serveur.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>
