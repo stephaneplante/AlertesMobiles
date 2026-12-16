@@ -31,6 +31,8 @@ namespace Serveur.Api.Controllers
         }
 
         [HttpPost]
+        [ProducesResponseType(typeof(object), StatusCodes.Status202Accepted)]
+        [ProducesResponseType(typeof(object), StatusCodes.Status400BadRequest)]
         public IActionResult EmitAlarm([FromBody] Alarm? alarme)
         {
             if (alarme is null)
@@ -58,6 +60,10 @@ namespace Serveur.Api.Controllers
         /// </summary>
         /// <param name="clientId">The unique identifier of the client device.</param>
         [HttpGet("stream")]
+        [Produces("text/event-stream")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status406NotAcceptable)]
         public async Task StreamAlarms([FromQuery] string clientId)
         {
             if (string.IsNullOrWhiteSpace(clientId) ||

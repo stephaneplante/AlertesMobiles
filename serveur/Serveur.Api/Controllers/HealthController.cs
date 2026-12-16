@@ -8,6 +8,8 @@ namespace Serveur.Api.Controllers;
 public sealed class HealthController(HealthCheckService healthCheckService) : ControllerBase
 {
     [HttpGet]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
     {
         var report = await healthCheckService.CheckHealthAsync(cancellationToken: cancellationToken);
