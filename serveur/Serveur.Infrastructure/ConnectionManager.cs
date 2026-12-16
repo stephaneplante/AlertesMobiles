@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Threading.Channels;
+using Microsoft.Extensions.Logging;
 using Serveur.Domain.Entities;
 using Serveur.Domain.Interfaces;
 
@@ -11,8 +12,15 @@ namespace Serveur.Infrastructure;
 /// </summary>
 public class ConnectionManager : IConnectionManager
 {
+    private readonly ILogger<ConnectionManager> _logger;
     private readonly ConcurrentDictionary<Guid, List<ChannelWriter<Alarm>>> _clientChannels = new();
     private readonly Lock _lock = new();
+
+    public ConnectionManager(ILogger<ConnectionManager> logger)
+    {
+        ArgumentNullException.ThrowIfNull(logger);
+        _logger = logger;
+    }
 
     public void RegisterClient(Guid clientId, ChannelWriter<Alarm> writer)
     {
@@ -27,7 +35,7 @@ public class ConnectionManager : IConnectionManager
             _clientChannels[clientId].Add(writer);
         }
 
-        Console.WriteLine($"[ConnectionManager] Client {clientId} registered successfully.");
+        _logger.LogInformation("Client {ClientId} registered successfully.", clientId);
     }
 
     public void DeregisterClient(Guid clientId, ChannelWriter<Alarm> writer)
@@ -46,7 +54,7 @@ public class ConnectionManager : IConnectionManager
             }
         }
         writer.TryComplete();
-        Console.WriteLine($"[ConnectionManager] Client {clientId} deregistered.");
+        _logger.LogInformation("Client {ClientId} deregistered.", clientId);
     }
 
     public int PublishAlarm(Alarm alarm)
