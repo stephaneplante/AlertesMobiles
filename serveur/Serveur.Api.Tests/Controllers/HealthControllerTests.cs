@@ -43,6 +43,24 @@ public class HealthControllerTests
         Assert.Equal("Unhealthy", response.Value?.GetType().GetProperty("status")?.GetValue(response.Value));
     }
 
+    [Fact]
+    public async Task Get_WhenServiceIsDegraded_ReturnsServiceUnavailableWithStatus()
+    {
+        var healthCheckService = new Mock<HealthCheckService>();
+        healthCheckService
+            .Setup(service => service.CheckHealthAsync(
+                It.IsAny<Func<HealthCheckRegistration, bool>?>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CreateReport(HealthStatus.Degraded));
+        var controller = new HealthController(healthCheckService.Object);
+
+        var result = await controller.Get(CancellationToken.None);
+
+        var response = Assert.IsType<ObjectResult>(result);
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, response.StatusCode);
+        Assert.Equal("Degraded", response.Value?.GetType().GetProperty("status")?.GetValue(response.Value));
+    }
+
     private static HealthReport CreateReport(HealthStatus status) =>
         new(new Dictionary<string, HealthReportEntry>(), status, TimeSpan.Zero);
 }

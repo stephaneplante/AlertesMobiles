@@ -15,8 +15,8 @@ public sealed class HealthController(HealthCheckService healthCheckService) : Co
         var report = await healthCheckService.CheckHealthAsync(cancellationToken: cancellationToken);
         var response = new { status = report.Status.ToString() };
 
-        return report.Status == HealthStatus.Unhealthy
-            ? StatusCode(StatusCodes.Status503ServiceUnavailable, response)
-            : Ok(response);
+        return report.Status == HealthStatus.Healthy
+            ? Ok(response)
+            : StatusCode(StatusCodes.Status503ServiceUnavailable, response);
     }
 }
