@@ -14,14 +14,6 @@ namespace Serveur.Api.Controllers
         private readonly IConnectionManager _connectionManager;
         private readonly IAlarmService _alarmeService;
 
-        // Inject the Connection Manager
-        public AlarmsController(IConnectionManager connectionManager)
-        {
-            _connectionManager = connectionManager;
-            _alarmeService = new AlarmService(connectionManager);
-        }
-
-        [ActivatorUtilitiesConstructor]
         public AlarmsController(
             IConnectionManager connectionManager,
             IAlarmService alarmeService)

@@ -14,27 +14,30 @@ public class AlarmsControllerTests
     [Fact]
     public void EmitAlarm_WithValidAlarm_ReturnsAcceptedWithRecipientCount()
     {
-        var manager = new ConnectionManager();
-        var senderId = Guid.NewGuid();
-        var recipientId = Guid.NewGuid();
-        manager.RegisterClient(recipientId, Channel.CreateUnbounded<Alarm>().Writer);
-        var controller = new AlarmsController(manager);
+        var manager = new Mock<IConnectionManager>();
+        var alarmService = new Mock<IAlarmService>();
+        alarmService
+            .Setup(service => service.EmitAlarm(It.IsAny<Alarm>()))
+            .Returns(1);
+        var alarm = new Alarm
+        {
+            ClientId = Guid.NewGuid(),
+            Message = "Test alarm"
+        };
+        var controller = new AlarmsController(manager.Object, alarmService.Object);
         var context = new DefaultHttpContext();
         controller.ControllerContext = new ControllerContext
         {
             HttpContext = context
         };
 
-        var result = controller.EmitAlarm(new Domain.Entities.Alarm
-        {
-            ClientId = senderId,
-            Message = "Test alarm"
-        });
+        var result = controller.EmitAlarm(alarm);
 
         var accepted = Assert.IsType<AcceptedResult>(result);
         Assert.Equal(StatusCodes.Status202Accepted, accepted.StatusCode);
         Assert.NotNull(accepted.Value);
         Assert.Equal(1, accepted.Value.GetType().GetProperty("recipientCount")?.GetValue(accepted.Value));
+        alarmService.Verify(service => service.EmitAlarm(alarm), Times.Once);
     }
 
     [Theory]
@@ -43,7 +46,9 @@ public class AlarmsControllerTests
     [InlineData("   ")]
     public void EmitAlarm_WithMissingMessage_ReturnsBadRequest(string? message)
     {
-        var controller = new AlarmsController(new ConnectionManager());
+        var manager = new Mock<IConnectionManager>();
+        var alarmService = new Mock<IAlarmService>();
+        var controller = new AlarmsController(manager.Object, alarmService.Object);
 
         var result = controller.EmitAlarm(new Domain.Entities.Alarm
         {
@@ -55,12 +60,20 @@ public class AlarmsControllerTests
         Assert.Equal(StatusCodes.Status400BadRequest, badRequest.StatusCode);
         Assert.NotNull(badRequest.Value);
         Assert.Contains("message", badRequest.Value.ToString(), StringComparison.OrdinalIgnoreCase);
+        alarmService.Verify(
+            service => service.EmitAlarm(It.IsAny<Alarm>()),
+            Times.Never);
     }
 
     [Fact]
     public void EmitAlarm_WithNoRecipients_ReturnsAcceptedWithZero()
     {
-        var controller = new AlarmsController(new ConnectionManager());
+        var manager = new Mock<IConnectionManager>();
+        var alarmService = new Mock<IAlarmService>();
+        alarmService
+            .Setup(service => service.EmitAlarm(It.IsAny<Alarm>()))
+            .Returns(0);
+        var controller = new AlarmsController(manager.Object, alarmService.Object);
 
         var result = controller.EmitAlarm(new Domain.Entities.Alarm
         {
@@ -71,13 +84,22 @@ public class AlarmsControllerTests
         var accepted = Assert.IsType<AcceptedResult>(result);
         Assert.NotNull(accepted.Value);
         Assert.Equal(0, accepted.Value.GetType().GetProperty("recipientCount")?.GetValue(accepted.Value));
+        alarmService.Verify(
+            service => service.EmitAlarm(It.IsAny<Alarm>()),
+            Times.Once);
     }
 
     [Fact]
     public async Task StreamAlarms_WithValidUuid_ReturnsSseHeadersAndPushesEvent()
     {
-        var manager = new ConnectionManager();
-        var controller = new AlarmsController(manager);
+        var manager = new Mock<IConnectionManager>();
+        ChannelWriter<Alarm>? registeredWriter = null;
+        manager
+            .Setup(connectionManager => connectionManager.RegisterClient(
+                It.IsAny<Guid>(),
+                It.IsAny<ChannelWriter<Alarm>>()))
+            .Callback<Guid, ChannelWriter<Alarm>>((_, writer) => registeredWriter = writer);
+        var controller = new AlarmsController(manager.Object, Mock.Of<IAlarmService>());
         var context = new DefaultHttpContext();
         context.Request.Headers.Accept = "text/event-stream";
         context.Response.Body = new MemoryStream();
@@ -96,12 +118,13 @@ public class AlarmsControllerTests
         Assert.Equal("text/event-stream", context.Response.ContentType);
         Assert.Equal("no-cache", context.Response.Headers.CacheControl);
 
-        manager.PublishAlarm(
+        await WaitUntilAsync(() => registeredWriter is not null);
+        Assert.True(registeredWriter!.TryWrite(
             new Alarm
             {
                 ClientId = Guid.Parse("22222222-2222-2222-2222-222222222222"),
                 Message = "Test alarm"
-            });
+            }));
 
         await WaitUntilAsync(() =>
         {
@@ -112,6 +135,12 @@ public class AlarmsControllerTests
 
         await cancellation.CancelAsync();
         await streamTask;
+        manager.Verify(connectionManager => connectionManager.RegisterClient(
+            Guid.Parse("11111111-1111-1111-1111-111111111111"),
+            It.IsAny<ChannelWriter<Alarm>>()), Times.Once);
+        manager.Verify(connectionManager => connectionManager.DeregisterClient(
+            Guid.Parse("11111111-1111-1111-1111-111111111111"),
+            registeredWriter), Times.Once);
     }
 
     [Theory]
@@ -119,7 +148,8 @@ public class AlarmsControllerTests
     [InlineData("")]
     public async Task StreamAlarms_WithInvalidUuid_ReturnsBadRequest(string clientId)
     {
-        var controller = new AlarmsController(new ConnectionManager());
+        var manager = new Mock<IConnectionManager>();
+        var controller = new AlarmsController(manager.Object, Mock.Of<IAlarmService>());
         var context = new DefaultHttpContext();
         context.Request.Headers.Accept = "text/event-stream";
         context.Response.Body = new MemoryStream();
@@ -134,12 +164,16 @@ public class AlarmsControllerTests
         context.Response.Body.Position = 0;
         using var reader = new StreamReader(context.Response.Body, Encoding.UTF8, leaveOpen: true);
         Assert.Contains("valid UUID", await reader.ReadToEndAsync());
+        manager.Verify(connectionManager => connectionManager.RegisterClient(
+            It.IsAny<Guid>(),
+            It.IsAny<ChannelWriter<Alarm>>()), Times.Never);
     }
 
     [Fact]
     public async Task StreamAlarms_WithWrongAcceptHeader_ReturnsNotAcceptable()
     {
-        var controller = new AlarmsController(new ConnectionManager());
+        var manager = new Mock<IConnectionManager>();
+        var controller = new AlarmsController(manager.Object, Mock.Of<IAlarmService>());
         var context = new DefaultHttpContext();
         context.Request.Headers.Accept = "application/json";
         context.Response.Body = new MemoryStream();
@@ -151,6 +185,9 @@ public class AlarmsControllerTests
         await controller.StreamAlarms("11111111-1111-1111-1111-111111111111");
 
         Assert.Equal(StatusCodes.Status406NotAcceptable, context.Response.StatusCode);
+        manager.Verify(connectionManager => connectionManager.RegisterClient(
+            It.IsAny<Guid>(),
+            It.IsAny<ChannelWriter<Alarm>>()), Times.Never);
     }
 
     private static async Task WaitUntilAsync(Func<bool> predicate)

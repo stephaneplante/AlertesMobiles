@@ -15,21 +15,6 @@ namespace Serveur.Application
         private readonly ConcurrentDictionary<Guid, List<ChannelWriter<Alarm>>> _clientChannels = new();
         private readonly Lock _lock = new();
 
-        private static Guid NormalizeClientId(string clientId)
-        {
-            if (string.IsNullOrWhiteSpace(clientId))
-            {
-                throw new ArgumentException("Client ID is required.", nameof(clientId));
-            }
-
-            if (!Guid.TryParse(clientId, out var guid))
-            {
-                throw new ArgumentException("Client ID must be a valid UUID.", nameof(clientId));
-            }
-
-            return guid;
-        }
-        
         public void RegisterClient(Guid clientId, ChannelWriter<Alarm> writer)
         {
             ArgumentNullException.ThrowIfNull(writer);

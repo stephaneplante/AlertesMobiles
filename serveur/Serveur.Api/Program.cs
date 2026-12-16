@@ -24,3 +24,5 @@ app.MapOpenApi();
 
 // Run the application
 await app.RunAsync();
+
+public partial class Program;
