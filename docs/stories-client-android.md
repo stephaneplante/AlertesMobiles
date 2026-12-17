@@ -12,6 +12,11 @@ Règles de périmètre :
 
 ## Stories
 
+### C0 — Créer un projet Android MAUI (P0)
+**En tant que** développeur, **je veux** créer un projet Android MAUI **afin de** disposer d'une base pour le client.
+Critères d'acceptation :
+- Le projet cible Android uniquement (pas iOS, pas Windows).
+
 ### C1 — Configurer l'adresse du serveur (P0)
 **En tant qu'**utilisateur, **je veux** saisir l'adresse du serveur **afin de** me connecter au serveur de mon réseau local.
 
