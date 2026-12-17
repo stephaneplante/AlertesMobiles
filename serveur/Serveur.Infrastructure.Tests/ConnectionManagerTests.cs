@@ -58,8 +58,8 @@ namespace Serveur.Infrastructure.Tests
             var alarm = new Alarm { ClientId = senderId, Message = "Test Alarm" };
 
             Assert.Equal(1, connectionManager.PublishAlarm(alarm));
-            Assert.True(await recipient.Reader.WaitToReadAsync());
-            Assert.Equal(alarm, await recipient.Reader.ReadAsync());
+            Assert.True(await recipient.Reader.WaitToReadAsync(TestContext.Current.CancellationToken));
+            Assert.Equal(alarm, await recipient.Reader.ReadAsync(TestContext.Current.CancellationToken));
             Assert.False(sender.Reader.TryRead(out _));
         }
 
