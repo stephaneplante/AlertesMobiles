@@ -2,8 +2,9 @@
 
 public partial class MainPage : ContentPage
 {
-	public MainPage()
+	public MainPage(AlertesMobiles.Client.Application.ServerSettingsViewModel viewModel)
 	{
 		InitializeComponent();
+		BindingContext = viewModel;
 	}
 }

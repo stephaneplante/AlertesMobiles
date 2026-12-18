@@ -1,5 +1,8 @@
 <Solution>
   <Folder Name="/android/">
     <Project Path="android/AlertesMobiles.Client.Android.csproj" />
+    <Project Path="android/AlertesMobiles.Client.Application/AlertesMobiles.Client.Application.csproj" />
+    <Project Path="android/AlertesMobiles.Client.Infrastructure/AlertesMobiles.Client.Infrastructure.csproj" />
+    <Project Path="android/AlertesMobiles.Client.Tests/AlertesMobiles.Client.Tests.csproj" />
   </Folder>
 </Solution>

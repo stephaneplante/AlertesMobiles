@@ -1,4 +1,9 @@
-﻿using Microsoft.Extensions.Logging;
+﻿#if DEBUG && MAUI_DEVFLOW
+using Microsoft.Maui.DevFlow.Agent;
+#endif
+using Microsoft.Extensions.Logging;
+using AlertesMobiles.Client.Application;
+using AlertesMobiles.Client.Infrastructure;
 
 namespace AlertesMobiles.Client.Android;
 
@@ -9,6 +14,7 @@ public static class MauiProgram
 		var builder = MauiApp.CreateBuilder();
 		builder
 			.UseMauiApp<App>()
+			.ConfigureServices()
 			.ConfigureFonts(fonts =>
 			{
 				fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
@@ -19,6 +25,21 @@ public static class MauiProgram
 		builder.Logging.AddDebug();
 #endif
 
+#if DEBUG && MAUI_DEVFLOW
+		builder.AddMauiDevFlowAgent();
+#endif
+
 		return builder.Build();
+	}
+
+	private static MauiAppBuilder ConfigureServices(this MauiAppBuilder builder)
+	{
+		builder.Services.AddSingleton<IServerAddressStore, PreferencesServerAddressStore>();
+		builder.Services.AddSingleton(new HttpClient { Timeout = TimeSpan.FromSeconds(5) });
+		builder.Services.AddSingleton<IHealthCheckClient, HttpHealthCheckClient>();
+		builder.Services.AddTransient<ServerSettingsViewModel>();
+		builder.Services.AddTransient<MainPage>();
+		builder.Services.AddTransient<AppShell>();
+		return builder;
 	}
 }
