@@ -58,3 +58,4 @@ nunit-*.xml
 
 # publish output
 publish/
+.vscode/settings.json

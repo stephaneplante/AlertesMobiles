@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/android/">
+    <Project Path="android/AlertesMobiles.Client.Android.csproj" />
+  </Folder>
+</Solution>
