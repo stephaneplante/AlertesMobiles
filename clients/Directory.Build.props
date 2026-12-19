@@ -1,6 +1,23 @@
 <Project>
   <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+
     <SignAssembly>true</SignAssembly>
     <AssemblyOriginatorKeyFile>$(MSBuildThisFileDirectory)AlertesMobiles.Client.snk</AssemblyOriginatorKeyFile>
   </PropertyGroup>
+
+  <PropertyGroup Condition="$(ProjectName.EndsWith('Tests')) ">
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+  </PropertyGroup>
+
+  <ItemGroup Condition="$(ProjectName.EndsWith('Tests')) ">
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Moq" />
+
+    <Using Include="Xunit" />
+    <Using Include="Moq" />
+  </ItemGroup>
 </Project>

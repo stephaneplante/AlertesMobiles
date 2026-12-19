@@ -43,8 +43,11 @@ public static class MauiProgram
 		builder.Services.AddSingleton<IHealthCheckClient, HttpHealthCheckClient>();
 		builder.Services.AddSingleton<IAlarmStreamClient>(_ =>
 			new HttpAlarmStreamClient(new HttpClient { Timeout = Timeout.InfiniteTimeSpan }));
+		builder.Services.AddSingleton<IAlarmNotifier, AndroidAlarmNotifier>();
+		builder.Services.AddSingleton<IUiDispatcher, AndroidUiDispatcher>();
 		builder.Services.AddSingleton<ServerSettingsViewModel>();
 		builder.Services.AddTransient<MainPage>();
+		builder.Services.AddTransient<SettingsPage>();
 		builder.Services.AddTransient<AppShell>();
 		return builder;
 	}

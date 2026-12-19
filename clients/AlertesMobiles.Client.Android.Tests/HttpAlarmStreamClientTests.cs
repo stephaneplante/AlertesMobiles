@@ -30,7 +30,8 @@ public sealed class HttpAlarmStreamClientTests
             new Uri("http://192.168.1.50:5000/"),
             clientId,
             alarms.Add,
-            () => { });
+            () => { },
+            TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpMethod.Get, handler.Method);
         Assert.Equal(
@@ -51,7 +52,8 @@ public sealed class HttpAlarmStreamClientTests
                 new Uri("http://192.168.1.50:5000/"),
                 ClientId.New(),
                 _ => { },
-                () => { }));
+                () => { },
+                TestContext.Current.CancellationToken));
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, exception.StatusCode);
     }

@@ -51,6 +51,75 @@ public sealed class ServerSettingsViewModelTests
     }
 
     [Fact]
+    public void OnAppearing_WithoutSavedAddress_RequestsConfiguration()
+    {
+        var viewModel = CreateViewModel(new InMemoryServerAddressStore());
+
+        viewModel.OnAppearing();
+
+        Assert.False(viewModel.HasConfiguredServerAddress);
+        Assert.Contains("configurer", viewModel.StreamStatusMessage, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task OnAlarmReceived_AddsNewestAlarmFirstAndNotifiesUser()
+    {
+        var streamClient = new FakeAlarmStreamClient(blockUntilCancelled: true);
+        var alarmNotifier = new FakeAlarmNotifier();
+        var viewModel = CreateViewModel(
+            new InMemoryServerAddressStore(),
+            alarmStreamClient: streamClient,
+            alarmNotifier: alarmNotifier);
+        viewModel.ServerAddress = "http://192.168.1.50:5000";
+        await viewModel.SaveAsync();
+        var firstAlarm = new Alarme(ClientId.New(), "Première alarme");
+        var secondAlarm = new Alarme(ClientId.New(), "Deuxième alarme");
+
+        streamClient.RaiseAlarm(firstAlarm);
+        streamClient.RaiseAlarm(secondAlarm);
+
+        Assert.Equal(new[] { secondAlarm, firstAlarm }, viewModel.AlarmHistory);
+        Assert.Equal("Deuxième alarme", viewModel.LatestAlarmMessage);
+        Assert.Equal(new[] { firstAlarm, secondAlarm }, alarmNotifier.Alerts);
+        await viewModel.DisconnectAlarmStreamAsync();
+    }
+
+    [Fact]
+    public async Task OnAlarmStreamEndingAfterAnEvent_ReconnectsAndKeepsListening()
+    {
+        var streamClient = new EndingAfterAlarmStreamClient();
+        var viewModel = CreateViewModel(
+            new InMemoryServerAddressStore("http://192.168.1.50:5000/"),
+            alarmStreamClient: streamClient);
+
+        viewModel.OnAppearing();
+
+        await streamClient.Reconnected.WaitAsync(
+            TimeSpan.FromSeconds(5),
+            TestContext.Current.CancellationToken);
+
+        Assert.Single(viewModel.AlarmHistory);
+        Assert.True(viewModel.IsStreamRunning);
+        Assert.True(viewModel.IsStreamConnected);
+        Assert.Contains("Connecté", viewModel.StreamStatusMessage, StringComparison.OrdinalIgnoreCase);
+        await viewModel.DisconnectAlarmStreamAsync();
+    }
+
+    [Fact]
+    public async Task RequestNotificationPermissionAsync_WhenDeniedExplainsHowToEnableNotifications()
+    {
+        var alarmNotifier = new FakeAlarmNotifier { PermissionGranted = false };
+        var viewModel = CreateViewModel(
+            new InMemoryServerAddressStore(),
+            alarmNotifier: alarmNotifier);
+
+        await viewModel.RequestNotificationPermissionAsync();
+
+        Assert.True(viewModel.HasNotificationStatusMessage);
+        Assert.Contains("notifications", viewModel.NotificationStatusMessage, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task SaveAsync_WithValidAddress_OpensAlarmStream()
     {
         var streamClient = new FakeAlarmStreamClient(blockUntilCancelled: true);
@@ -165,12 +234,16 @@ public sealed class ServerSettingsViewModelTests
         IServerAddressStore store,
         IHealthCheckClient? healthCheck = null,
         IAlarmStreamClient? alarmStreamClient = null,
-        IClientIdentity? clientIdentity = null) =>
+        IClientIdentity? clientIdentity = null,
+        IAlarmNotifier? alarmNotifier = null,
+        IUiDispatcher? uiDispatcher = null) =>
         new(
             store,
             healthCheck ?? new FakeHealthCheckClient(),
             alarmStreamClient ?? new FakeAlarmStreamClient(),
-            clientIdentity ?? new FakeClientIdentity(ClientId.New()));
+            clientIdentity ?? new FakeClientIdentity(ClientId.New()),
+            alarmNotifier ?? new FakeAlarmNotifier(),
+            uiDispatcher ?? new ImmediateUiDispatcher());
 
     private sealed class InMemoryServerAddressStore(string? address = null) : IServerAddressStore
     {
@@ -198,6 +271,7 @@ public sealed class ServerSettingsViewModelTests
         public Uri? Address { get; private set; }
         public ClientId ClientId { get; private set; }
         public CancellationToken CancellationToken { get; private set; }
+        private Action<Alarme>? _alarmReceived;
 
         public Task ListenAsync(
             Uri serverAddress,
@@ -209,11 +283,61 @@ public sealed class ServerSettingsViewModelTests
             Address = serverAddress;
             ClientId = clientId;
             CancellationToken = cancellationToken;
+            _alarmReceived = alarmReceived;
             connected();
             return blockUntilCancelled
                 ? Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken)
                 : Task.CompletedTask;
         }
+
+        public void RaiseAlarm(Alarme alarm) => _alarmReceived!(alarm);
+    }
+
+    private sealed class EndingAfterAlarmStreamClient : IAlarmStreamClient
+    {
+        private readonly TaskCompletionSource<bool> _reconnected =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _listenCount;
+
+        public Task Reconnected => _reconnected.Task;
+
+        public Task ListenAsync(
+            Uri serverAddress,
+            ClientId clientId,
+            Action<Alarme> alarmReceived,
+            Action connected,
+            CancellationToken cancellationToken = default)
+        {
+            connected();
+            if (Interlocked.Increment(ref _listenCount) == 1)
+            {
+                alarmReceived(new Alarme(ClientId.New(), "Test de reconnexion"));
+                return Task.CompletedTask;
+            }
+
+            _reconnected.TrySetResult(true);
+            return Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        }
+    }
+
+    private sealed class FakeAlarmNotifier : IAlarmNotifier
+    {
+        public bool PermissionGranted { get; init; } = true;
+        public List<Alarme> Alerts { get; } = [];
+
+        public Task<bool> RequestPermissionAsync() =>
+            Task.FromResult(PermissionGranted);
+
+        public bool Notify(Alarme alarm)
+        {
+            Alerts.Add(alarm);
+            return PermissionGranted;
+        }
+    }
+
+    private sealed class ImmediateUiDispatcher : IUiDispatcher
+    {
+        public void Dispatch(Action action) => action();
     }
 
     private sealed class FakeClientIdentity(ClientId id) : IClientIdentity

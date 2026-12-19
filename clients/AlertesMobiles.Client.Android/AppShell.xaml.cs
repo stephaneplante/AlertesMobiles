@@ -8,9 +8,10 @@ public partial class AppShell : Shell
 	{
 		InitializeComponent();
 		_mainPage = mainPage;
+		Routing.RegisterRoute(nameof(SettingsPage), typeof(SettingsPage));
 		Items.Add(new ShellContent
 		{
-			Title = "Paramètres",
+			Title = "Alertes mobiles",
 			Route = "MainPage",
 			Content = mainPage
 		});

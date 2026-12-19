@@ -1,7 +1,7 @@
 <Project>
  <!-- Sign test projets, only on Windows for test projects -->
  <Target Name="SignTestProjects" AfterTargets="Build" Condition="'$(OS)' == 'Windows_NT' And '$(IsTestProject)' == 'true'">
-        <Message Text="Signing test project $(ProjectName) with certificate thumbprint $(CertThumbprint)" Importance="high" />
+    <Message Text="Signing test project $(ProjectName) with certificate thumbprint $(CertThumbprint)" Importance="high" />
 
     <PropertyGroup>
       <CertThumbprint>9C0588AA6797DE2A261361A9D86980A5260CC398</CertThumbprint>

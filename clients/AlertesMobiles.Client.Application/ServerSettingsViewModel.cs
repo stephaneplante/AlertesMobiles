@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using AlertesMobiles.Client.Domain;
@@ -6,13 +7,25 @@ namespace AlertesMobiles.Client.Application;
 
 public sealed class ServerSettingsViewModel : INotifyPropertyChanged
 {
+    private static readonly TimeSpan[] ReconnectDelays =
+    [
+        TimeSpan.FromSeconds(1),
+        TimeSpan.FromSeconds(2),
+        TimeSpan.FromSeconds(5),
+        TimeSpan.FromSeconds(10)
+    ];
+
     private readonly IServerAddressStore _addressStore;
     private readonly IHealthCheckClient _healthCheckClient;
     private readonly IAlarmStreamClient _alarmStreamClient;
+    private readonly IAlarmNotifier _alarmNotifier;
+    private readonly IUiDispatcher _uiDispatcher;
     private readonly ClientId _clientId;
     private string _serverAddress;
     private string _statusMessage = string.Empty;
     private string _streamStatusMessage = string.Empty;
+    private string _latestAlarmMessage = string.Empty;
+    private string _notificationStatusMessage = string.Empty;
     private bool _isStatusError;
     private bool _isStreamStatusError;
     private bool _isBusy;
@@ -26,11 +39,15 @@ public sealed class ServerSettingsViewModel : INotifyPropertyChanged
         IServerAddressStore addressStore,
         IHealthCheckClient healthCheckClient,
         IAlarmStreamClient alarmStreamClient,
-        IClientIdentity clientIdentity)
+        IClientIdentity clientIdentity,
+        IAlarmNotifier alarmNotifier,
+        IUiDispatcher uiDispatcher)
     {
         _addressStore = addressStore;
         _healthCheckClient = healthCheckClient;
         _alarmStreamClient = alarmStreamClient;
+        _alarmNotifier = alarmNotifier;
+        _uiDispatcher = uiDispatcher;
         _clientId = clientIdentity.Id;
         ClientId = _clientId.ToString();
         _serverAddress = addressStore.GetAddress() ?? string.Empty;
@@ -43,6 +60,39 @@ public sealed class ServerSettingsViewModel : INotifyPropertyChanged
     public event Action<Alarme>? AlarmReceived;
 
     public string ClientId { get; }
+
+    public bool HasConfiguredServerAddress =>
+        ServerAddressValidator.TryParse(_addressStore.GetAddress(), out _, out _);
+
+    public ObservableCollection<Alarme> AlarmHistory { get; } = [];
+
+    public string LatestAlarmMessage
+    {
+        get => _latestAlarmMessage;
+        private set
+        {
+            if (SetProperty(ref _latestAlarmMessage, value))
+            {
+                OnPropertyChanged(nameof(HasLatestAlarm));
+            }
+        }
+    }
+
+    public bool HasLatestAlarm => !string.IsNullOrEmpty(LatestAlarmMessage);
+
+    public string NotificationStatusMessage
+    {
+        get => _notificationStatusMessage;
+        private set
+        {
+            if (SetProperty(ref _notificationStatusMessage, value))
+            {
+                OnPropertyChanged(nameof(HasNotificationStatusMessage));
+            }
+        }
+    }
+
+    public bool HasNotificationStatusMessage => !string.IsNullOrEmpty(NotificationStatusMessage);
 
     public string ServerAddress
     {
@@ -108,6 +158,14 @@ public sealed class ServerSettingsViewModel : INotifyPropertyChanged
 
     public AsyncCommand DisconnectAlarmStreamCommand { get; }
 
+    public async Task RequestNotificationPermissionAsync()
+    {
+        var permissionGranted = await _alarmNotifier.RequestPermissionAsync();
+        NotificationStatusMessage = permissionGranted
+            ? string.Empty
+            : "Les notifications sont désactivées. Autorisez-les dans les paramètres Android pour recevoir les alarmes en arrière-plan.";
+    }
+
     public bool IsStreamRunning
     {
         get => _isStreamRunning;
@@ -150,7 +208,10 @@ public sealed class ServerSettingsViewModel : INotifyPropertyChanged
         if (ServerAddressValidator.TryParse(_addressStore.GetAddress(), out var address, out _))
         {
             StartAlarmStream(address!);
+            return;
         }
+
+        SetStreamStatus("Aucune adresse configurée. Veuillez configurer le serveur.", isError: false);
     }
 
     public async Task DisconnectAlarmStreamAsync()
@@ -200,7 +261,7 @@ public sealed class ServerSettingsViewModel : INotifyPropertyChanged
         SetStatus("Test de connexion en cours…", isError: false);
         try
         {
-            await _healthCheckClient.CheckAsync(address!);
+            await _healthCheckClient.CheckAsync(address!, _streamCancellation?.Token ?? CancellationToken.None);
             SetStatus("Connexion réussie : le serveur est disponible.", isError: false);
         }
         catch (HttpRequestException exception)
@@ -241,41 +302,35 @@ public sealed class ServerSettingsViewModel : INotifyPropertyChanged
 
     private async Task ListenForAlarmsAsync(Uri address, CancellationTokenSource cancellation)
     {
+        var retryAttempt = 0;
         try
         {
-            await _alarmStreamClient.ListenAsync(
-                address,
-                _clientId,
-                alarm => AlarmReceived?.Invoke(alarm),
-                () =>
+            while (!cancellation.IsCancellationRequested)
+            {
+                var disconnectReason = await TryListenForAlarmsAsync(address, cancellation);
+                if (disconnectReason is null || cancellation.IsCancellationRequested)
+                {
+                    break;
+                }
+
+                var delay = ReconnectDelays[Math.Min(retryAttempt, ReconnectDelays.Length - 1)];
+                retryAttempt = Math.Min(retryAttempt + 1, ReconnectDelays.Length - 1);
+                _uiDispatcher.Dispatch(() =>
                 {
                     if (!cancellation.IsCancellationRequested)
                     {
-                        IsStreamConnected = true;
-                        SetStreamStatus("Connecté au flux d’alarmes.", isError: false);
+                        IsStreamConnected = false;
+                        SetStreamStatus(
+                            $"{disconnectReason} Nouvelle tentative dans {delay.TotalSeconds:0} s…",
+                            isError: true);
                     }
-                },
-                cancellation.Token);
-
-            if (!cancellation.IsCancellationRequested)
-            {
-                SetStreamStatus("Le flux d’alarmes a été fermé par le serveur.", isError: true);
+                });
+                await Task.Delay(delay, cancellation.Token);
             }
-        }
-        catch (HttpRequestException exception) when (!cancellation.IsCancellationRequested)
-        {
-            SetStreamStatus($"Échec de la connexion au flux d’alarmes : {exception.Message}", isError: true);
-        }
-        catch (IOException exception) when (!cancellation.IsCancellationRequested)
-        {
-            SetStreamStatus($"Le flux d’alarmes a été interrompu : {exception.Message}", isError: true);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
-        }
-        catch (OperationCanceledException exception) when (!cancellation.IsCancellationRequested)
-        {
-            SetStreamStatus($"La connexion au flux d’alarmes a échoué : {exception.Message}", isError: true);
+            // The operation was canceled, which is expected when disconnecting the stream.
         }
         finally
         {
@@ -288,6 +343,67 @@ public sealed class ServerSettingsViewModel : INotifyPropertyChanged
                 cancellation.Dispose();
             }
         }
+    }
+
+    private async Task<string?> TryListenForAlarmsAsync(
+        Uri address,
+        CancellationTokenSource cancellation)
+    {
+        try
+        {
+            await _alarmStreamClient.ListenAsync(
+                address,
+                _clientId,
+                ReceiveAlarm,
+                () =>
+                {
+                    _uiDispatcher.Dispatch(() =>
+                    {
+                        if (!cancellation.IsCancellationRequested)
+                        {
+                            IsStreamConnected = true;
+                            SetStreamStatus("Connecté au flux d’alarmes.", isError: false);
+                        }
+                    });
+                },
+                cancellation.Token);
+
+            return cancellation.IsCancellationRequested
+                ? null
+                : "Le flux d’alarmes a été fermé par le serveur.";
+        }
+        catch (HttpRequestException exception) when (!cancellation.IsCancellationRequested)
+        {
+            return $"Échec de la connexion au flux d’alarmes : {exception.Message}";
+        }
+        catch (IOException exception) when (!cancellation.IsCancellationRequested)
+        {
+            return $"Le flux d’alarmes a été interrompu : {exception.Message}";
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            return null;
+        }
+        catch (OperationCanceledException exception) when (!cancellation.IsCancellationRequested)
+        {
+            return $"La connexion au flux d’alarmes a échoué : {exception.Message}";
+        }
+    }
+
+    private void ReceiveAlarm(Alarme alarm)
+    {
+        var notificationPosted = _alarmNotifier.Notify(alarm);
+        _uiDispatcher.Dispatch(() =>
+        {
+            AlarmHistory.Insert(0, alarm);
+            LatestAlarmMessage = alarm.Message;
+            if (!notificationPosted)
+            {
+                NotificationStatusMessage = "L’alarme a été reçue, mais la notification n’a pas pu être affichée. Vérifiez les autorisations Android.";
+            }
+
+            AlarmReceived?.Invoke(alarm);
+        });
     }
 
     private void SetStreamStatus(string message, bool isError)

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:application="clr-namespace:AlertesMobiles.Client.Application;assembly=AlertesMobiles.Client.Application"
+             x:Class="AlertesMobiles.Client.Android.SettingsPage"
+             x:DataType="application:ServerSettingsViewModel"
+             Title="Paramètres du serveur">
+
+    <Grid RowDefinitions="*,Auto" Padding="24">
+        <ScrollView Grid.Row="0">
+            <VerticalStackLayout Spacing="16">
+                <Label
+                    Text="Connexion au serveur"
+                    FontSize="24"
+                    FontAttributes="Bold"
+                    SemanticProperties.HeadingLevel="Level1" />
+                <Label
+                    Text="Saisissez l’adresse du serveur accessible sur votre réseau local." />
+                <Entry
+                    AutomationId="ServerAddressEntry"
+                    Text="{Binding ServerAddress, Mode=TwoWay}"
+                    Placeholder="http://192.168.1.50:5000"
+                    Keyboard="Url"
+                    ClearButtonVisibility="WhileEditing"
+                    ReturnType="Done" />
+                <Button
+                    AutomationId="TestServerConnectionButton"
+                    Text="Tester la connexion"
+                    Command="{Binding TestConnectionCommand}" />
+                <ActivityIndicator
+                    IsRunning="{Binding IsBusy}"
+                    IsVisible="{Binding IsBusy}"
+                    HorizontalOptions="Center" />
+                <Label
+                    AutomationId="ServerStatusLabel"
+                    Text="{Binding StatusMessage}"
+                    IsVisible="{Binding HasStatusMessage}"
+                    TextColor="#166534">
+                    <Label.Triggers>
+                        <DataTrigger TargetType="Label" Binding="{Binding IsStatusError}" Value="True">
+                            <Setter Property="TextColor" Value="#B91C1C" />
+                        </DataTrigger>
+                    </Label.Triggers>
+                </Label>
+            </VerticalStackLayout>
+        </ScrollView>
+        <Grid Grid.Row="1" RowDefinitions="Auto,Auto" RowSpacing="8">
+            <Button
+                AutomationId="SaveServerAddressButton"
+                Text="Enregistrer les paramètres"
+                Command="{Binding SaveCommand}" />
+            <Button
+                Grid.Row="1"
+                AutomationId="CloseSettingsButton"
+                Text="Fermer et revenir à l’écran principal"
+                Clicked="OnCloseClicked" />
+        </Grid>
+    </Grid>
+
+</ContentPage>

@@ -2,83 +2,115 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:application="clr-namespace:AlertesMobiles.Client.Application;assembly=AlertesMobiles.Client.Application"
+             xmlns:domain="clr-namespace:AlertesMobiles.Client.Domain;assembly=AlertesMobiles.Client.Domain"
              x:Class="AlertesMobiles.Client.Android.MainPage"
              x:DataType="application:ServerSettingsViewModel"
-             Title="Paramètres du serveur">
+             Title="Alertes mobiles">
 
-    <Grid RowDefinitions="*">
-        <ScrollView Grid.Row="0">
-            <VerticalStackLayout Padding="24" Spacing="16">
+    <Grid RowDefinitions="Auto,Auto,*,Auto" Padding="24">
+        <Border
+            Grid.Row="0"
+            Margin="0,0,0,12"
+            AutomationId="LatestAlarmBanner"
+            IsVisible="{Binding HasLatestAlarm}"
+            Background="#FEF3C7"
+            Stroke="#D97706"
+            StrokeThickness="1"
+            StrokeShape="RoundRectangle 8"
+            Padding="16">
+            <VerticalStackLayout Spacing="4">
                 <Label
-                    Text="Connexion au serveur"
-                    FontSize="24"
+                    Text="Nouvelle alarme"
                     FontAttributes="Bold"
-                    SemanticProperties.HeadingLevel="Level1" />
+                    TextColor="#78350F" />
                 <Label
-                    Text="Saisissez l’adresse du serveur accessible sur votre réseau local." />
-                <Entry
-                    AutomationId="ServerAddressEntry"
-                    Text="{Binding ServerAddress, Mode=TwoWay}"
-                    Placeholder="http://192.168.1.50:5000"
-                    Keyboard="Url"
-                    ClearButtonVisibility="WhileEditing"
-                    ReturnType="Done" />
-                <Button
-                    AutomationId="SaveServerAddressButton"
-                    Text="Enregistrer l’adresse"
-                    Command="{Binding SaveCommand}" />
-                <Button
-                    AutomationId="TestServerConnectionButton"
-                    Text="Tester la connexion"
-                    Command="{Binding TestConnectionCommand}" />
-                <Label
-                    AutomationId="AlarmStreamStatusLabel"
-                    Text="{Binding StreamStatusMessage}"
-                    IsVisible="{Binding HasStreamStatusMessage}"
-                    TextColor="#166534">
-                    <Label.Triggers>
-                        <DataTrigger TargetType="Label" Binding="{Binding IsStreamStatusError}" Value="True">
-                            <Setter Property="TextColor" Value="#B91C1C" />
-                        </DataTrigger>
-                    </Label.Triggers>
-                </Label>
-                <Button
-                    AutomationId="DisconnectAlarmStreamButton"
-                    Text="Déconnecter du flux d’alarmes"
-                    Command="{Binding DisconnectAlarmStreamCommand}"
-                    IsEnabled="{Binding IsStreamRunning}" />
-                <ActivityIndicator
-                    IsRunning="{Binding IsBusy}"
-                    IsVisible="{Binding IsBusy}"
-                    HorizontalOptions="Center" />
-                <Label
-                    AutomationId="ServerStatusLabel"
-                    Text="{Binding StatusMessage}"
-                    IsVisible="{Binding HasStatusMessage}"
-                    TextColor="#166534">
-                    <Label.Triggers>
-                        <DataTrigger TargetType="Label" Binding="{Binding IsStatusError}" Value="True">
-                            <Setter Property="TextColor" Value="#B91C1C" />
-                        </DataTrigger>
-                    </Label.Triggers>
-                </Label>
-                <Border
-                    Stroke="#D1D5DB"
-                    StrokeThickness="1"
-                    StrokeShape="RoundRectangle 8"
-                    Padding="12">
-                    <VerticalStackLayout Spacing="4">
-                        <Label
-                            Text="Identifiant de l’appareil"
-                            FontAttributes="Bold" />
-                        <Label
-                            AutomationId="ClientIdLabel"
-                            Text="{Binding ClientId}"
-                            SemanticProperties.Description="Identifiant client de cet appareil" />
-                    </VerticalStackLayout>
-                </Border>
+                    AutomationId="LatestAlarmMessageLabel"
+                    Text="{Binding LatestAlarmMessage}"
+                    TextColor="#78350F" />
             </VerticalStackLayout>
-        </ScrollView>
+        </Border>
+        <VerticalStackLayout Grid.Row="1" Spacing="12" Margin="0,0,0,16">
+            <Label
+                Text="État de la connexion"
+                FontSize="20"
+                FontAttributes="Bold"
+                SemanticProperties.HeadingLevel="Level1" />
+            <Label
+                AutomationId="AlarmStreamStatusLabel"
+                Text="{Binding StreamStatusMessage}"
+                IsVisible="{Binding HasStreamStatusMessage}"
+                TextColor="#166534">
+                <Label.Triggers>
+                    <DataTrigger TargetType="Label" Binding="{Binding IsStreamStatusError}" Value="True">
+                        <Setter Property="TextColor" Value="#B91C1C" />
+                    </DataTrigger>
+                </Label.Triggers>
+            </Label>
+            <Label
+                AutomationId="NotificationPermissionStatusLabel"
+                Text="{Binding NotificationStatusMessage}"
+                IsVisible="{Binding HasNotificationStatusMessage}"
+                TextColor="#B91C1C" />
+            <Border
+                Stroke="#D1D5DB"
+                StrokeThickness="1"
+                StrokeShape="RoundRectangle 8"
+                Padding="12">
+                <VerticalStackLayout Spacing="4">
+                    <Label
+                        Text="Identifiant de l’appareil"
+                        FontAttributes="Bold" />
+                    <Label
+                        AutomationId="ClientIdLabel"
+                        Text="{Binding ClientId}"
+                        SemanticProperties.Description="Identifiant client de cet appareil" />
+                </VerticalStackLayout>
+            </Border>
+            <Button
+                AutomationId="DisconnectAlarmStreamButton"
+                Text="Déconnecter du flux d’alarmes"
+                Command="{Binding DisconnectAlarmStreamCommand}"
+                IsEnabled="{Binding IsStreamRunning}" />
+        </VerticalStackLayout>
+        <Grid Grid.Row="2" RowDefinitions="Auto,*">
+            <Label
+                Text="Alarmes reçues pendant cette session"
+                FontSize="20"
+                FontAttributes="Bold"
+                SemanticProperties.HeadingLevel="Level2" />
+            <CollectionView
+                Grid.Row="1"
+                AutomationId="AlarmHistoryCollection"
+                ItemsSource="{Binding AlarmHistory}"
+                SelectionMode="None">
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="domain:Alarme">
+                        <Border
+                            Margin="0,6"
+                            Padding="12"
+                            Stroke="#D1D5DB"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 8">
+                            <Label
+                                Text="{Binding Message}"
+                                TextColor="#212121" />
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+                <CollectionView.EmptyView>
+                    <Label
+                        Text="Aucune alarme reçue pendant cette session."
+                        HorizontalTextAlignment="Center"
+                        VerticalTextAlignment="Center"
+                        TextColor="#404040" />
+                </CollectionView.EmptyView>
+            </CollectionView>
+        </Grid>
+        <Button
+            Grid.Row="3"
+            AutomationId="OpenSettingsButton"
+            Text="Paramètres"
+            Clicked="OnOpenSettingsClicked" />
     </Grid>
 
 </ContentPage>

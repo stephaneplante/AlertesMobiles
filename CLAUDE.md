@@ -7,7 +7,7 @@ Voir README.md pour la description du projet.
 ## Commandes
 
 - `dotnet build` / `dotnet test` (et `dotnet test --filter "FullyQualifiedName~NomDuTest"` pour un test unique) dans `./serveur`
-- `dotnet build --framework net10.0-android` (ou `dotnet workload install maui` d'abord si nécessaire) et `dotnet test` dans `./clients/android`
+- Depuis la racine : `dotnet build clients\AlertesMobiles.Client.Android\AlertesMobiles.Client.Android.csproj --framework net10.0-android` (ou `dotnet workload install maui` d'abord si nécessaire) et `dotnet test --project clients\AlertesMobiles.Client.Android.Tests\AlertesMobiles.Client.Android.Tests.csproj` (Microsoft Testing Platform)
 
 Les deux parties sont en C#/.NET : le client Android est une application .NET MAUI, pas une application native (pas de Gradle).
 
