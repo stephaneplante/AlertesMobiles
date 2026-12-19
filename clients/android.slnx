@@ -4,6 +4,6 @@
     <Project Path="AlertesMobiles.Client.Application/AlertesMobiles.Client.Application.csproj" />
     <Project Path="AlertesMobiles.Client.Domain/AlertesMobiles.Client.Domain.csproj" />
     <Project Path="AlertesMobiles.Client.Infrastructure/AlertesMobiles.Client.Infrastructure.csproj" />
-    <Project Path="AlertesMobiles.Client.Tests/AlertesMobiles.Client.Tests.csproj" />
+    <Project Path="AlertesMobiles.Client.Android.Tests/AlertesMobiles.Client.Android.Tests.csproj" />
   </Folder>
 </Solution>
