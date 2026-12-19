@@ -12,6 +12,11 @@ public partial class App : Microsoft.Maui.Controls.Application
 
 	protected override Window CreateWindow(IActivationState? activationState)
 	{
-		return new Window(_appShell);
+		var window = new Window(_appShell);
+		window.Destroying += OnWindowDestroying;
+		return window;
 	}
+
+	private async void OnWindowDestroying(object? sender, EventArgs e) =>
+		await _appShell.StopAlarmStreamAsync();
 }

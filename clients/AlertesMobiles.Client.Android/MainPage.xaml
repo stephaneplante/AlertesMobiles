@@ -31,6 +31,22 @@
                     AutomationId="TestServerConnectionButton"
                     Text="Tester la connexion"
                     Command="{Binding TestConnectionCommand}" />
+                <Label
+                    AutomationId="AlarmStreamStatusLabel"
+                    Text="{Binding StreamStatusMessage}"
+                    IsVisible="{Binding HasStreamStatusMessage}"
+                    TextColor="#166534">
+                    <Label.Triggers>
+                        <DataTrigger TargetType="Label" Binding="{Binding IsStreamStatusError}" Value="True">
+                            <Setter Property="TextColor" Value="#B91C1C" />
+                        </DataTrigger>
+                    </Label.Triggers>
+                </Label>
+                <Button
+                    AutomationId="DisconnectAlarmStreamButton"
+                    Text="Déconnecter du flux d’alarmes"
+                    Command="{Binding DisconnectAlarmStreamCommand}"
+                    IsEnabled="{Binding IsStreamRunning}" />
                 <ActivityIndicator
                     IsRunning="{Binding IsBusy}"
                     IsVisible="{Binding IsBusy}"

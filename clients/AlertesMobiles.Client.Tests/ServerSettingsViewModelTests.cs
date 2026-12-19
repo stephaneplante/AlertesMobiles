@@ -31,6 +31,40 @@ public sealed class ServerSettingsViewModelTests
         Assert.Equal(clientId.ToString(), viewModel.ClientId);
     }
 
+    [Fact]
+    public async Task OnAppearing_WithSavedAddress_OpensAlarmStreamForThisClient()
+    {
+        var clientId = ClientId.New();
+        var streamClient = new FakeAlarmStreamClient(blockUntilCancelled: true);
+        var viewModel = CreateViewModel(
+            new InMemoryServerAddressStore("http://192.168.1.50:5000/"),
+            alarmStreamClient: streamClient,
+            clientIdentity: new FakeClientIdentity(clientId));
+
+        viewModel.OnAppearing();
+
+        Assert.Equal(new Uri("http://192.168.1.50:5000/"), streamClient.Address);
+        Assert.Equal(clientId, streamClient.ClientId);
+        Assert.True(viewModel.IsStreamRunning);
+        await viewModel.DisconnectAlarmStreamAsync();
+        Assert.True(streamClient.CancellationToken.IsCancellationRequested);
+    }
+
+    [Fact]
+    public async Task SaveAsync_WithValidAddress_OpensAlarmStream()
+    {
+        var streamClient = new FakeAlarmStreamClient(blockUntilCancelled: true);
+        var viewModel = CreateViewModel(
+            new InMemoryServerAddressStore(),
+            alarmStreamClient: streamClient);
+        viewModel.ServerAddress = "http://192.168.1.50:5000";
+
+        await viewModel.SaveAsync();
+
+        Assert.Equal(new Uri("http://192.168.1.50:5000/"), streamClient.Address);
+        await viewModel.DisconnectAlarmStreamAsync();
+    }
+
     [Theory]
     [InlineData("http://192.168.1.50:5000")]
     [InlineData("https://alertes.local")]
@@ -130,12 +164,17 @@ public sealed class ServerSettingsViewModelTests
     private static ServerSettingsViewModel CreateViewModel(
         IServerAddressStore store,
         IHealthCheckClient? healthCheck = null,
+        IAlarmStreamClient? alarmStreamClient = null,
         IClientIdentity? clientIdentity = null) =>
-        new(store, healthCheck ?? new FakeHealthCheckClient(), clientIdentity ?? new FakeClientIdentity(ClientId.New()));
+        new(
+            store,
+            healthCheck ?? new FakeHealthCheckClient(),
+            alarmStreamClient ?? new FakeAlarmStreamClient(),
+            clientIdentity ?? new FakeClientIdentity(ClientId.New()));
 
-    private sealed class InMemoryServerAddressStore : IServerAddressStore
+    private sealed class InMemoryServerAddressStore(string? address = null) : IServerAddressStore
     {
-        public string? Address { get; private set; }
+        public string? Address { get; private set; } = address;
 
         public string? GetAddress() => Address;
 
@@ -151,6 +190,29 @@ public sealed class ServerSettingsViewModelTests
         {
             Address = serverAddress;
             return Exception is null ? Task.CompletedTask : Task.FromException(Exception);
+        }
+    }
+
+    private sealed class FakeAlarmStreamClient(bool blockUntilCancelled = false) : IAlarmStreamClient
+    {
+        public Uri? Address { get; private set; }
+        public ClientId ClientId { get; private set; }
+        public CancellationToken CancellationToken { get; private set; }
+
+        public Task ListenAsync(
+            Uri serverAddress,
+            ClientId clientId,
+            Action<Alarme> alarmReceived,
+            Action connected,
+            CancellationToken cancellationToken = default)
+        {
+            Address = serverAddress;
+            ClientId = clientId;
+            CancellationToken = cancellationToken;
+            connected();
+            return blockUntilCancelled
+                ? Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken)
+                : Task.CompletedTask;
         }
     }
 

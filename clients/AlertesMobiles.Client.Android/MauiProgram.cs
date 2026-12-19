@@ -41,7 +41,9 @@ public static class MauiProgram
 		builder.Services.AddSingleton<IServerAddressStore, PreferencesServerAddressStore>();
 		builder.Services.AddSingleton(new HttpClient { Timeout = TimeSpan.FromSeconds(5) });
 		builder.Services.AddSingleton<IHealthCheckClient, HttpHealthCheckClient>();
-		builder.Services.AddTransient<ServerSettingsViewModel>();
+		builder.Services.AddSingleton<IAlarmStreamClient>(_ =>
+			new HttpAlarmStreamClient(new HttpClient { Timeout = Timeout.InfiniteTimeSpan }));
+		builder.Services.AddSingleton<ServerSettingsViewModel>();
 		builder.Services.AddTransient<MainPage>();
 		builder.Services.AddTransient<AppShell>();
 		return builder;
