@@ -4,4 +4,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AlertesMobiles.Client.Domain\AlertesMobiles.Client.Domain.csproj" />
+  </ItemGroup>
 </Project>

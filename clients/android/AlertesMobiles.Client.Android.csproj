@@ -66,7 +66,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<Compile Remove="AlertesMobiles.Client.Application\**\*.cs;AlertesMobiles.Client.Infrastructure\**\*.cs;AlertesMobiles.Client.Tests\**\*.cs" />
+		<Compile Remove="AlertesMobiles.Client.Application\**\*.cs;AlertesMobiles.Client.Domain\**\*.cs;AlertesMobiles.Client.Infrastructure\**\*.cs;AlertesMobiles.Client.Tests\**\*.cs" />
 	</ItemGroup>
 
 
@@ -75,6 +75,6 @@
 		<MauiDevFlowIncludeProjectPath Condition="'$(MauiDevFlowIncludeProjectPath)' == ''">true</MauiDevFlowIncludeProjectPath>
 	</PropertyGroup>
 	<ItemGroup Condition="'$(Configuration)' == 'Debug' And ($(TargetFramework.StartsWith('net10.0')) Or $(TargetFramework.StartsWith('net11.0')) Or $(TargetFramework.StartsWith('net12.0')))">
-		<PackageReference Include="Microsoft.Maui.DevFlow.Agent" Exclude="@(PackageReference)" VersionOverride="[0.1.0-preview.14.26531.2]" />
+		<PackageReference Include="Microsoft.Maui.DevFlow.Agent" Exclude="@(PackageReference)" />
 	</ItemGroup>
 </Project>

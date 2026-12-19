@@ -7,5 +7,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AlertesMobiles.Client.Application\AlertesMobiles.Client.Application.csproj" />
+    <ProjectReference Include="..\AlertesMobiles.Client.Domain\AlertesMobiles.Client.Domain.csproj" />
   </ItemGroup>
 </Project>

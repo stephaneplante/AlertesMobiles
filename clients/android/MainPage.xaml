@@ -46,6 +46,21 @@
                         </DataTrigger>
                     </Label.Triggers>
                 </Label>
+                <Border
+                    Stroke="#D1D5DB"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 8"
+                    Padding="12">
+                    <VerticalStackLayout Spacing="4">
+                        <Label
+                            Text="Identifiant de l’appareil"
+                            FontAttributes="Bold" />
+                        <Label
+                            AutomationId="ClientIdLabel"
+                            Text="{Binding ClientId}"
+                            SemanticProperties.Description="Identifiant client de cet appareil" />
+                    </VerticalStackLayout>
+                </Border>
             </VerticalStackLayout>
         </ScrollView>
     </Grid>

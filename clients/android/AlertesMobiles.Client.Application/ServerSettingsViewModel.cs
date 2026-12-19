@@ -14,16 +14,20 @@ public sealed class ServerSettingsViewModel : INotifyPropertyChanged
 
     public ServerSettingsViewModel(
         IServerAddressStore addressStore,
-        IHealthCheckClient healthCheckClient)
+        IHealthCheckClient healthCheckClient,
+        IClientIdentity clientIdentity)
     {
         _addressStore = addressStore;
         _healthCheckClient = healthCheckClient;
+        ClientId = clientIdentity.Id.ToString();
         _serverAddress = addressStore.GetAddress() ?? string.Empty;
         SaveCommand = new AsyncCommand(SaveAsync);
         TestConnectionCommand = new AsyncCommand(TestConnectionAsync, () => !IsBusy);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    public string ClientId { get; }
 
     public string ServerAddress
     {

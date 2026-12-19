@@ -33,6 +33,7 @@ Critères d'acceptation :
 - Un UUID est généré au premier lancement et réutilisé aux lancements suivants.
 - Le même `clientId` est utilisé pour le flux SSE et pour l'émission d'alarmes.
 - Aucune donnée personnelle n'est associée au `clientId`.
+- Le `clientId` est affiché dans l'écran de paramètres pour information.
 
 ### C3 — Se connecter au flux d'alarmes (P0)
 **En tant qu'**utilisateur, **je veux** que l'application ouvre un flux SSE **afin de** recevoir les alarmes en temps réel.

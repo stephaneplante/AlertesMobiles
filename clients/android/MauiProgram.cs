@@ -29,11 +29,15 @@ public static class MauiProgram
 		builder.AddMauiDevFlowAgent();
 #endif
 
-		return builder.Build();
+		var app = builder.Build();
+		_ = app.Services.GetRequiredService<IClientIdentity>();
+		return app;
 	}
 
 	private static MauiAppBuilder ConfigureServices(this MauiAppBuilder builder)
 	{
+		builder.Services.AddSingleton<IClientIdStore, PreferencesClientIdStore>();
+		builder.Services.AddSingleton<IClientIdentity, ClientIdentity>();
 		builder.Services.AddSingleton<IServerAddressStore, PreferencesServerAddressStore>();
 		builder.Services.AddSingleton(new HttpClient { Timeout = TimeSpan.FromSeconds(5) });
 		builder.Services.AddSingleton<IHealthCheckClient, HttpHealthCheckClient>();

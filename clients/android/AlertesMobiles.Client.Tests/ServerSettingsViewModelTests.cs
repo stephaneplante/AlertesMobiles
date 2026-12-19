@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http;
 using AlertesMobiles.Client.Application;
+using AlertesMobiles.Client.Domain;
 using AlertesMobiles.Client.Infrastructure;
 using Xunit;
 
@@ -17,6 +18,17 @@ public sealed class ServerSettingsViewModelTests
         var viewModel = CreateViewModel(store);
 
         Assert.Equal("http://192.168.1.50:5000/", viewModel.ServerAddress);
+    }
+
+    [Fact]
+    public void Constructor_ExposesClientIdForInformation()
+    {
+        var clientId = ClientId.New();
+        var viewModel = CreateViewModel(
+            new InMemoryServerAddressStore(),
+            clientIdentity: new FakeClientIdentity(clientId));
+
+        Assert.Equal(clientId.ToString(), viewModel.ClientId);
     }
 
     [Theory]
@@ -117,8 +129,9 @@ public sealed class ServerSettingsViewModelTests
 
     private static ServerSettingsViewModel CreateViewModel(
         IServerAddressStore store,
-        IHealthCheckClient? healthCheck = null) =>
-        new(store, healthCheck ?? new FakeHealthCheckClient());
+        IHealthCheckClient? healthCheck = null,
+        IClientIdentity? clientIdentity = null) =>
+        new(store, healthCheck ?? new FakeHealthCheckClient(), clientIdentity ?? new FakeClientIdentity(ClientId.New()));
 
     private sealed class InMemoryServerAddressStore : IServerAddressStore
     {
@@ -139,6 +152,11 @@ public sealed class ServerSettingsViewModelTests
             Address = serverAddress;
             return Exception is null ? Task.CompletedTask : Task.FromException(Exception);
         }
+    }
+
+    private sealed class FakeClientIdentity(ClientId id) : IClientIdentity
+    {
+        public ClientId Id { get; } = id;
     }
 
     private sealed class StaticResponseHandler(HttpStatusCode statusCode) : HttpMessageHandler
